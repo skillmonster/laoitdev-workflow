@@ -1,6 +1,6 @@
 ---
 name: project-scaffold
-description: Set up the empty repos of a project once, before the first feature: asks the project-level questions (Fiber major, database, auth model, roles, UI library, languages), writes them into AGENTS.md, plans the base tasks (Go + Fiber API with login; React + Vite app with login screen and shell) and runs them through the backend and frontend agents. Use after /project-profile when a role's repo has no go.mod or package.json, or when the user says "new project", "scaffold", "start the backend/frontend from scratch". Never for a repo that already has code.
+description: Set up the empty repos of a project once, before the first feature: asks the project-level questions (Fiber major, database, auth model, roles, framework, UI library, languages), writes them into AGENTS.md, plans the base tasks (Go + Fiber API with login; React + Vite or Next.js app with login screen and shell) and runs them through the backend and frontend agents. Use after /project-profile when a role's repo has no go.mod or package.json, or when the user says "new project", "scaffold", "start the backend/frontend from scratch". Never for a repo that already has code.
 ---
 
 # Project scaffold
@@ -16,7 +16,7 @@ Read `AGENTS.md` at the workspace root (missing: stop, tell the user to run `/pr
 | Role | Empty when | Covered |
 |---|---|---|
 | backend (Go) | its `path` has no `go.mod` | yes: tasks BE-1, BE-2 |
-| frontend (React + Vite or Next.js) | its `path` has no `package.json` | yes: tasks FE-1 to FE-4 |
+| frontend (React + Vite or Next.js) | its `path` has no `package.json` | yes: tasks FE-1 to FE-4, the Vite or the Next.js set by Q9 |
 | mobile (Flutter) | no `pubspec.yaml` | no: the Flutter base is an existing project; say so and leave it out |
 
 A role with a `go.mod` or `package.json` is never touched, even when helpers are missing: the feature plans fill those gaps (`reuse:` lines). No empty role: say "nothing to scaffold" and stop. One empty role is the normal case for a backend-only or frontend-only project; the stage then plans only that role's tasks.
@@ -32,9 +32,10 @@ Backend role:
 - Q4 Roles -> `admin, user` (the constants of `backend-auth`), or the roles the brief or `AGENTS.md` names.
 
 Frontend role:
-- Q5 UI library -> the role's `stack:` key, else the top-level `Stack:` line, else MUI (`frontend-standard` decides the skills from it).
+- Q5 UI library -> the role's `stack:` key, else the top-level `Stack:` line, else MUI (`frontend-standard` decides the skills from it). Ask it on one line with Q9: `<framework> + <UI library>`.
+- Q9 Framework -> the role's `stack:` key, else the top-level `Stack:` line, else by who uses the UI (the start of the role's `note:`, set by `/project-profile`): `customer app`, `public self-serve`, `official service` -> Next.js (guess: public pages gain from server rendering); `staff back office`, `mixed`, or no note -> React + Vite (guess). The answer picks the block set of `references/tasks.md` (Vite or Next.js) and the `Stack:` line below. Next.js drops TanStack Query unless the user asks for it (`nextjs-standard` Strategy A).
 - Q6 Languages -> lo, en (guess); `Domain:` government means Lao first.
-- Q7 Backend base URL, only when `repos:` has no backend role -> ask; the frontend of a backend that lives elsewhere still needs `VITE_API_BASE_URL`.
+- Q7 Backend base URL, only when `repos:` has no backend role -> ask; the frontend of a backend that lives elsewhere still needs a base URL variable (`VITE_API_BASE_URL` on Vite, `API_BASE_URL` on Next.js, server-only).
 - Q8 UI style -> the first row of `references/ui-style.md` that fits `Domain:`, `Sector:` and the role's `note:` (read that file now; when `AGENTS.md` lacks `Domain:` or `Sector:`, ask them first, one line each), with the row's personality and dark mode; brand color -> the hex of a logo or brand guide the user names, else `starter` (the theme skill's starter primary). A style from the file's section 2 is picked only when the user names it.
 
 ## 3. Write the plan
@@ -42,9 +43,9 @@ Frontend role:
 `docs/handoffs/project-scaffold/00-brief.md` (minimal: `status: draft`, `Resolved stack` per role, `Goal: a running app per role with plumbing and login`, `Scope:` the answers, `Open questions:` what Q3/Q7 left open) and `docs/handoffs/project-scaffold/plan-scaffold.md` with the `plan-be`/`plan-fe` header fields (`Project`, `Resolved stack`, `Skills loaded`, `Version gaps`, `Execution: sub-agent (scaffold)`, `Invariants`, `Baseline: none (new project)`) plus two header lines of its own:
 
 - `Caps: scaffold` (the plan review does not hold these tasks to the file caps; they copy starters)
-- `AGENTS.md lines:` the exact lines the approval adds: `Database: <mysql | postgres>` when missing, and under `conventions:` `Auth: HS256 JWT | session token | OIDC (<issuer>)`, `Roles: <list>`, `Frontend: <MUI | shadcn>; languages: <list>`, `UI style: <style>; personality: <row>; brand: <#hex | starter>; dark mode: <yes | no>` (Q8), and, when the profile has no `Design:` line, the top-level `Design: { system: docs/design-system }` (FE-2 writes that folder). The contract's `Auth:` line, `plan-be`'s auth tasks, `ui-design` §1 and the `Project type` block of every brief read them later.
+- `AGENTS.md lines:` the exact lines the approval adds: `Database: <mysql | postgres>` when missing, and under `conventions:` `Auth: HS256 JWT | session token | OIDC (<issuer>)`, `Roles: <list>`, `Frontend: <React + Vite | Next.js> + <MUI | shadcn>; languages: <list>`, `UI style: <style>; personality: <row>; brand: <#hex | starter>; dark mode: <yes | no>` (Q8), and, when the profile has no `Design:` line, the top-level `Design: { system: docs/design-system }` (FE-2 writes that folder). Also `Stack: <React + Vite | Next.js> + <MUI | shadcn>` when the profile has no `Stack:` or role `stack:` key (an empty repo has no `package.json` for `frontend-standard` to detect from; with several frontend roles it goes in the role's `stack:` key instead). The contract's `Auth:` line, `plan-be`'s auth tasks, `ui-design` §1 and the `Project type` block of every brief read them later.
 
-Tasks use the task block of `plan-be` (backend) and `plan-fe` (frontend), every field included, `inputs: 00-brief.md` for all. Read `references/tasks.md` and copy the blocks of the empty roles (BE-1 scaffold through `tools/scaffold-be.sh`, BE-2 auth; FE-1 scaffold, FE-2 core + theme + design-system README, FE-3 shared form and table, FE-4 login screen + shell + wiring), then fill every `<...>` with absolute skill paths from the lookup, the repo path, the Fiber and `backend-auth` references of Q1 and Q3, and the theme skill of Q5. The blocks already carry `tests:`, `review:` (yes only for BE-2 and FE-4: auth and login), `probe:` and a verifiable `done-when`; change a block only when an answer requires it and say so in the plan header.
+Tasks use the task block of `plan-be` (backend) and `plan-fe` (frontend), every field included, `inputs: 00-brief.md` for all. Read `references/tasks.md` and copy the blocks of the empty roles (BE-1 scaffold through `tools/scaffold-be.sh`, BE-2 auth; FE-1 scaffold, FE-2 core + theme + design-system README, FE-3 shared form and table, FE-4 login screen + shell + wiring; the frontend blocks come from the section of Q9: "Frontend role (React + Vite)" or "Frontend role (Next.js)", never mixed), then fill every `<...>` with absolute skill paths from the lookup, the repo path, the Fiber and `backend-auth` references of Q1 and Q3, the theme skill of Q5 (each frontend block already names its framework skill). The blocks already carry `tests:`, `review:` (yes only for BE-2 and FE-4: auth and login), `probe:` and a verifiable `done-when`; change a block only when an answer requires it and say so in the plan header.
 
 Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for the real request). Nothing runs in parallel except BE-1 with FE-1.
 

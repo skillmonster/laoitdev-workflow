@@ -67,7 +67,7 @@ Work in the project you are building (the workspace), not in this repository.
 
 **1. Once per workspace, run `/project-profile`.** It scans the repos (Go backend, React or Next frontend, Flutter app), proposes an `AGENTS.md` (repo roles, `verify:` commands, conventions, `Domain:`, `Sector:`), checks it, and writes the file only after you confirm.
 
-**1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (Fiber major, database, auth model, roles, UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go + Fiber API with login, React + Vite app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
+**1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (Fiber major, database, auth model, roles, framework (React + Vite or Next.js), UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go + Fiber API with login, React + Vite or Next.js app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
 
 **2. Ask for a feature.** The workflow rule routes the request, or you can run the command yourself:
 
