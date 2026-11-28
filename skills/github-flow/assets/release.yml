@@ -1,0 +1,89 @@
+# .github/workflows/release.yml
+#
+# On every push to main: compute the version from commit history, tag it,
+# and write a changelog. Nothing here picks a number — it calls the same
+# script a developer runs locally, so CI and laptop always agree.
+#
+# For a repo with independently versioned components, duplicate the tag job
+# with `--prefix api` / `--prefix web` and filter on paths.
+
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history + tags, or the calculation is wrong
+
+      - name: Compute next version
+        id: version
+        run: |
+          chmod +x scripts/next-version.sh
+          if VERSION=$(scripts/next-version.sh); then
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Next version: $VERSION"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "No release-worthy commits since the last tag."
+          fi
+          scripts/next-version.sh --verbose || true
+
+      - name: Build changelog
+        if: steps.version.outputs.release == 'true'
+        id: changelog
+        run: |
+          LAST_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n1)
+          RANGE=${LAST_TAG:+$LAST_TAG..HEAD}
+
+          {
+            echo "## What changed"
+            echo
+
+            BREAKING=$(git log --format='%s%n%b' ${RANGE} \
+              | grep -E '^(feat|fix|refactor|perf)(\(.+\))?!: |^BREAKING[ -]CHANGE:' || true)
+            if [ -n "$BREAKING" ]; then
+              echo "### Breaking changes"
+              git log --format='- %s' ${RANGE} | grep -E '!\): ' || true
+              echo
+              echo "Migration notes are in the commit bodies below."
+              echo
+            fi
+
+            FEATS=$(git log --format='- %s' ${RANGE} | grep -E '^- feat(\(.+\))?: ' || true)
+            [ -n "$FEATS" ] && { echo "### Features"; echo "$FEATS"; echo; }
+
+            FIXES=$(git log --format='- %s' ${RANGE} | grep -E '^- (fix|perf)(\(.+\))?: ' || true)
+            [ -n "$FIXES" ] && { echo "### Fixes"; echo "$FIXES"; echo; }
+
+            echo "**Full diff:** ${LAST_TAG:-first release}...v${{ steps.version.outputs.version }}"
+          } > RELEASE_NOTES.md
+
+          cat RELEASE_NOTES.md
+
+      - name: Tag and publish release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "v$VERSION"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" \
+            --title "v$VERSION" \
+            --notes-file RELEASE_NOTES.md

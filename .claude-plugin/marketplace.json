@@ -1,0 +1,14 @@
+{
+  "name": "laoitdev",
+  "owner": {
+    "name": "LaoITdev"
+  },
+  "plugins": [
+    {
+      "name": "laoitdev-workflow",
+      "source": "./",
+      "description": "Plan commands, sub-agents, review gates and stack skills for LaoITdev projects."
+    }
+  ],
+  "description": "LaoITdev agent workflow plugins"
+}

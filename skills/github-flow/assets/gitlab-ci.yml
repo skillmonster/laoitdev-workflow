@@ -1,0 +1,75 @@
+# .gitlab-ci.yml — OPTIONAL.
+#
+# Only add this if the project actually runs CI. With manual deploys and no
+# pipeline, skip this file entirely: run scripts/next-version.sh locally and
+# tag by hand. `init-repo.sh --no-ci` omits it.
+#
+# Merge into an existing .gitlab-ci.yml rather than replacing it.
+#
+# Setup required once:
+#   1. Settings → Access tokens → project access token
+#        role Maintainer, scopes: write_repository, api
+#   2. Settings → CI/CD → Variables → RELEASE_TOKEN = that token
+#        Masked: yes, Protected: yes
+#
+# CI_JOB_TOKEN cannot push tags. That is the usual first failure.
+
+stages: [verify, release]
+
+variables:
+  # GitLab shallow-clones to depth 20, so the last tag is usually missing and
+  # the version comes out wrong — silently. This is not optional.
+  GIT_DEPTH: 0
+
+# Every commit reaching the default branch must parse, or the calculation
+# skips it without saying so.
+lint:commits:
+  stage: verify
+  image: alpine:3.20
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  before_script:
+    - apk add --no-cache git grep
+  script:
+    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --depth 50
+    - |
+      PATTERN='^(feat|fix|refactor|chore|docs|test|perf|build|ci|style|revert)(\([a-z0-9._/-]+\))?(!)?: .+'
+      FAILED=0
+      while IFS= read -r subject; do
+        case "$subject" in Merge*|"") continue ;; esac
+        if ! printf '%s' "$subject" | grep -qE "$PATTERN"; then
+          echo "Not a conventional commit: $subject"; FAILED=1
+        fi
+      done <<< "$(git log --format='%s' "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME..HEAD")"
+      [ "$FAILED" -eq 1 ] && { echo; echo "Expected <type>(<scope>): <subject>, with ! for breaking."; exit 1; }
+      echo "All commit subjects parse."
+
+# Tagging stays MANUAL by design. Someone decides a commit is worth deploying;
+# the pipeline should not decide that for them. Run this job from the pipeline
+# view when you are ready to cut a release.
+#
+# On a team with automated deploys, change the rule to:
+#   - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+release:tag:
+  stage: release
+  image: alpine:3.20
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+  before_script:
+    - apk add --no-cache git bash
+  script:
+    - chmod +x scripts/next-version.sh
+    - |
+      if ! VERSION=$(bash scripts/next-version.sh); then
+        echo "No release-worthy commits since the last tag."; exit 0
+      fi
+      bash scripts/next-version.sh --verbose || true
+      git config user.name "GitLab CI"
+      git config user.email "ci@${CI_SERVER_HOST}"
+      git remote set-url origin \
+        "https://oauth2:${RELEASE_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      git tag -a "v$VERSION" -m "v$VERSION"
+      git push origin "v$VERSION"
+      echo "Tagged v$VERSION"

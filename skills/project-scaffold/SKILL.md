@@ -1,0 +1,55 @@
+---
+name: project-scaffold
+description: Set up the empty repos of a project once, before the first feature: asks the project-level questions (Fiber major, database, auth model, roles, UI library, languages), writes them into AGENTS.md, plans the base tasks (Go + Fiber API with login; React + Vite app with login screen and shell) and runs them through the backend and frontend agents. Use after /project-profile when a role's repo has no go.mod or package.json, or when the user says "new project", "scaffold", "start the backend/frontend from scratch". Never for a repo that already has code.
+---
+
+# Project scaffold
+
+One stage per project, between `/project-profile` and the first `/plan-contract`. It turns an empty role into a running app with its plumbing and login, so feature plans (`/plan-be`, `/plan-fe`) never contain scaffold tasks. Do not write application code yourself: the output is `plan-scaffold.md`, then one agent run per task after the user approves it. `docs/handoffs/` means `<folder of AGENTS.md>/docs/handoffs/`.
+
+**Skill lookup** is the one `plan-be` and `plan-fe` use (`bash <plugin-root>/tools/resolve-skill.sh <name> <repo folder>`, nearest copy wins, absolute paths in `skills:`).
+
+## 1. Who gets scaffolded
+
+Read `AGENTS.md` at the workspace root (missing: stop, tell the user to run `/project-profile`). For each role under `repos:`:
+
+| Role | Empty when | Covered |
+|---|---|---|
+| backend (Go) | its `path` has no `go.mod` | yes: tasks BE-1, BE-2 |
+| frontend (React + Vite or Next.js) | its `path` has no `package.json` | yes: tasks FE-1 to FE-4 |
+| mobile (Flutter) | no `pubspec.yaml` | no: the Flutter base is an existing project; say so and leave it out |
+
+A role with a `go.mod` or `package.json` is never touched, even when helpers are missing: the feature plans fill those gaps (`reuse:` lines). No empty role: say "nothing to scaffold" and stop. One empty role is the normal case for a backend-only or frontend-only project; the stage then plans only that role's tasks.
+
+## 2. Ask once
+
+One message, numbered, only the questions of the empty roles, each with a recommended answer worded so that "ok Q1–Q4" accepts it (`-> <answer> (from AGENTS.md | from the toolchain | guess)`). A guess about auth needs an answer that names the number, as the Grill rule says (`plan-contract/references/grill.md`). Nothing else is asked: visual design, naming and shapes are the standards skills' defaults.
+
+Backend role:
+- Q1 Fiber major -> the newest the local toolchain runs (`go version`; v3 needs Go 1.26+), per the version router of `backend-standard`.
+- Q2 Database -> the `Database:` line of `AGENTS.md`; else mysql.
+- Q3 Auth model: the three questions of `backend-auth` section 2 (an identity provider already in use? must logout or a revoked account stop at once? must a user stay signed in without logging in again, how long?) -> read `backend-auth/SKILL.md` section 2 and recommend the model its decision table gives (OIDC + JWKS, HS256 JWT, or session in DB). Also: who creates the first user (a seed migration with a password the user sets, or the IdP) -> guess: open question, FE-4 reports `not checked` for the login round-trip when no user exists.
+- Q4 Roles -> `admin, user` (the constants of `backend-auth`), or the roles the brief or `AGENTS.md` names.
+
+Frontend role:
+- Q5 UI library -> the role's `stack:` key, else the top-level `Stack:` line, else MUI (`frontend-standard` decides the skills from it).
+- Q6 Languages -> lo, en (guess); `Domain:` government means Lao first.
+- Q7 Backend base URL, only when `repos:` has no backend role -> ask; the frontend of a backend that lives elsewhere still needs `VITE_API_BASE_URL`.
+- Q8 UI style -> the first row of `references/ui-style.md` that fits `Domain:`, `Sector:` and the role's `note:` (read that file now; when `AGENTS.md` lacks `Domain:` or `Sector:`, ask them first, one line each), with the row's personality and dark mode; brand color -> the hex of a logo or brand guide the user names, else `starter` (the theme skill's starter primary). A style from the file's section 2 is picked only when the user names it.
+
+## 3. Write the plan
+
+`docs/handoffs/project-scaffold/00-brief.md` (minimal: `status: draft`, `Resolved stack` per role, `Goal: a running app per role with plumbing and login`, `Scope:` the answers, `Open questions:` what Q3/Q7 left open) and `docs/handoffs/project-scaffold/plan-scaffold.md` with the `plan-be`/`plan-fe` header fields (`Project`, `Resolved stack`, `Skills loaded`, `Version gaps`, `Execution: sub-agent (scaffold)`, `Invariants`, `Baseline: none (new project)`) plus two header lines of its own:
+
+- `Caps: scaffold` (the plan review does not hold these tasks to the file caps; they copy starters)
+- `AGENTS.md lines:` the exact lines the approval adds: `Database: <mysql | postgres>` when missing, and under `conventions:` `Auth: HS256 JWT | session token | OIDC (<issuer>)`, `Roles: <list>`, `Frontend: <MUI | shadcn>; languages: <list>`, `UI style: <style>; personality: <row>; brand: <#hex | starter>; dark mode: <yes | no>` (Q8), and, when the profile has no `Design:` line, the top-level `Design: { system: docs/design-system }` (FE-2 writes that folder). The contract's `Auth:` line, `plan-be`'s auth tasks, `ui-design` §1 and the `Project type` block of every brief read them later.
+
+Tasks use the task block of `plan-be` (backend) and `plan-fe` (frontend), every field included, `inputs: 00-brief.md` for all. Read `references/tasks.md` and copy the blocks of the empty roles (BE-1 scaffold through `tools/scaffold-be.sh`, BE-2 auth; FE-1 scaffold, FE-2 core + theme + design-system README, FE-3 shared form and table, FE-4 login screen + shell + wiring), then fill every `<...>` with absolute skill paths from the lookup, the repo path, the Fiber and `backend-auth` references of Q1 and Q3, and the theme skill of Q5. The blocks already carry `tests:`, `review:` (yes only for BE-2 and FE-4: auth and login), `probe:` and a verifiable `done-when`; change a block only when an answer requires it and say so in the plan header.
+
+Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for the real request). Nothing runs in parallel except BE-1 with FE-1.
+
+## 4. Review, approve, run
+
+1. Run `/review-standards plan` on `plan-scaffold.md` (its checks apply; `Caps: scaffold` exempts the file caps, `inputs: 00-brief.md` is allowed), fix every failed check once, show the plan path and the `AGENTS.md lines`, and stop. Write no code in that turn.
+2. After the user approves in a later message: add the `AGENTS.md lines` exactly as shown, then run each task's agent as `agent-workflow` section 3 says (one agent per task, `<plugin-root>` replaced in the brief), with the `code` review after each `review: yes` task and once over the whole plan at the end. Copy every `Open questions` item of the done files into `00-brief.md`, tagged `(from <agent>)`. Then stop; committing is the user's decision.
+3. Tell the user the next step is `/plan-contract` (or `/plan-be`, `/plan-fe`) for the first feature. Those plans now find `go.mod` and `package.json`, read `Auth:`, `Roles:` and `UI style:` from `conventions:` and the design system from `Design:`, and never add scaffold or auth-stub tasks; a feature task that adds a role gate still lists `backend-auth`.

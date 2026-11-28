@@ -1,0 +1,27 @@
+p01	ERR	ERR	Grid accepts legacy item/xs/md props
+p02	OK	OK	Grid size={{ xs, md }}
+p03	OK	ERR	Stack alignItems/justifyContent as props (system prop)
+p04	OK	ERR	Typography fontWeight as prop (system prop)
+p05	OK	ERR	Stack bgcolor as prop (system prop)
+p06	OK	OK	Stack sx
+p07	OK	ERR	TextField InputProps
+p08	OK	ERR	TextField inputProps
+p09	OK	OK	TextField slotProps.input / slotProps.htmlInput
+p10	OK	ERR	ListItemText primaryTypographyProps
+p11	OK	OK	ListItemText slotProps.primary
+p12	OK	OK	IconButton component={Link} to=...
+p13	OK	OK	Button component={Link} to=...
+p14	OK	OK	ListItemButton component={Link} to=...
+p15	OK	ERR	Dialog disableEscapeKeyDown
+p16	OK	ERR	Box bgcolor as prop (system prop)
+p17	OK	OK	Box sx
+p18	OK	ERR	Grid alignItems as prop (system prop)
+p19	OK	OK	Button href
+p20	OK	OK	Typography color=primary.main
+p21	OK	OK	Typography color=text.secondary
+p22	OK	OK	Stack color=white
+p23	ERR	ERR	Button color=primary.main (color accepts palette names only)
+p24	OK	OK	Link color=primary.main
+p25	OK	ERR	Typography mb as prop (system prop)
+p26	OK	ERR	Stack mt as prop (system prop)
+p27	OK	ERR	icons: @mui/icons-material/InfoOutline exists

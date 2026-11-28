@@ -1,0 +1,11 @@
+{
+  "name": "laoitdev-workflow",
+  "version": "0.2.0",
+  "description": "LaoITdev agent workflow: plan commands (fe, be, mobile, contract), designer/contract/backend/frontend/mobile sub-agents, review-standards gates and the stack skills they read.",
+  "author": {
+    "name": "LaoITdev"
+  },
+  "homepage": "https://github.com/skillmonster/laoitdev-workflow",
+  "repository": "https://github.com/skillmonster/laoitdev-workflow",
+  "license": "MIT"
+}
