@@ -45,6 +45,7 @@ Design: { system: <path>, prototype: <path> }   # optional; read by plan-contrac
 repos:
   <role>: { path: <relative path>, verify: "<command>", note: "<optional>" }   # a frontend role may add stack: "<framework> + <ui library>" and design: { system: <path>, prototype: <path> }; each overrides the top-level Stack: and Design:
 agents: [<enabled agents>]
+team: { <role>: { owner: <name>, approves: [<handoff files>] } }   # optional; only when several people share the work; read by agent-workflow (references/team.md) and team-status; omit = solo
 models: { coding: inherit, brief: inherit, review: inherit }   # optional; omit when all inherit
 ignore: [<folders>]
 conventions:
