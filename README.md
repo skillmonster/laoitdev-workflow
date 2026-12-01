@@ -90,6 +90,17 @@ For a feature that involves money, permissions, a state change with rules, a mul
 
 **Team mode (optional).** Add a `team:` block to `AGENTS.md` (role, owner, files it signs) and several people can work apart: design writes `01-design.md` (a Figma node works as the reference), frontend and mobile start once `02-contract.md` is approved without waiting for the backend, contract changes go through `change-requests/` files, and `/team-status` shows who waits on whom (it can also publish a snapshot page as a Claude Artifact). Without `team:` everything above works unchanged. Rules: [`skills/agent-workflow/references/team.md`](skills/agent-workflow/references/team.md).
 
+Example (in `AGENTS.md`, one key per role the project has; `approves` lists the handoff files that role must sign):
+
+```yaml
+team:
+  design:   { owner: Mali,   approves: [01-design.md] }
+  backend:  { owner: Somsak, approves: [02-contract.md] }
+  frontend: { owner: Noy,    approves: [02-contract.md] }
+```
+
+`02-contract.md` becomes `approved` only when backend and frontend have both signed (`approved-by: [backend, frontend]` in its frontmatter, written when the owner says so). `/team-status <feature>` flags a file marked approved that is still missing a signature.
+
 Other commands:
 
 - `/prototype` is offered only for a new screen with no design, a complex state machine, or when you are unsure. It asks first.
