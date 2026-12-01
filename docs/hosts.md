@@ -113,3 +113,21 @@ A throwaway project (`dental-clinic-test`: Go backend, React frontend, no git), 
 - Cost (measured by us on the transcripts of the 20 backend writer agents; reviewers not measured): context at the start of a task about 60K tokens, at the end 94K to 352K; cache reads 0.3M to 18M tokens per task, 114M in total; skill text about 6 to 8% of that. The session's "100K to 290K per task" matches the end-of-task context size, not usage. Whole-run cost and the comparison with the earlier baseline are not done.
 - Known issue, not reproduced: `resolve-skill.sh` printed NOT FOUND for plugin skills when sub-agents ran it from `backend/`.
 - Still not run: frontend execution and its code review, `/github-flow`, `/project-profile` on a real repo, light mode, `plan-mobile`, Codex, Cursor.
+
+## Team mode (v0.4.0, Claude Code)
+
+New: `plan-design`, `team-status`, `skills/agent-workflow/references/team.md`, `tools/handoff-status.sh`; 65 skills. Active only when `AGENTS.md` has a `team:` block.
+
+| Check | Result |
+|---|---|
+| `tools/check-plugin.sh` | run: pass (65 skills) |
+| `tools/handoff-status.sh` on a fixture workspace: owner per file, `unsigned` roles, `approved!MISMATCH` when a file says approved without every signature, change requests list the affected roles that have not acked | run: pass |
+| Dry run 1 and 2: a fresh sub-agent followed `plan-design` as the design owner, then `team-status`, on a fixture (Go + React, `team:` with three roles). Covered: design from scratch, supplied `01-design.md`, status table, a change request. Findings fixed (the status script missed unsigned roles; `inputs:`, `files:` of a change request and the design re-check were unclear) | run: pass; plans were written, no sub-agent launched |
+| `/review-standards plan` and `/review-standards handoff` with a `team:` project | **not run** (skipped in both dry runs); the `handoff` mode does not know `approved-by` |
+| `designer`, `contract`, `backend`, `frontend` agents run in team mode on a real feature | **not run** |
+| Solo project (no `team:`) behaviour | read: the only edits that reach it are the `01-design.md` skip in `plan-contract` step 7 and one line in `agent-workflow`; **not run** end to end |
+| Figma node as `feature reference` read by `designer` through the Figma tools | **not run** |
+| `team-status` published as an Artifact page | **not run** |
+| Codex, Cursor | **not run** |
+
+Known limits: `approved-by` and `owner` are records, not access control. The status page is a snapshot that must be published again after a change.

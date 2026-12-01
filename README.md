@@ -17,11 +17,11 @@ Test results and the facts each host setup rests on are in [`docs/hosts.md`](doc
 
 | Part | Contents |
 |---|---|
-| Plan skills | `plan-fe`, `plan-be`, `plan-mobile`, `plan-contract`, `project-profile`, `project-scaffold`, `review-standards` (they were slash commands; as skills the same files work on every host) |
+| Plan skills | `plan-fe`, `plan-be`, `plan-mobile`, `plan-contract`, `project-profile`, `project-scaffold`, `plan-design`, `team-status`, `review-standards` (they were slash commands; as skills the same files work on every host) |
 | Workflow rule | `agent-workflow`: routes requests to the plan skills, defines review gates and skill lookup. A SessionStart hook injects it into every session whose workspace has an `AGENTS.md` with `repos:` (one notice line elsewhere) |
-| Stack skills | `backend-*`, `frontend-*`, `flutter-*`, `react-standard`, `nextjs-*`, `tanstack-*`, `zod-schema`, `zustand-store`, `github-flow`, `ponytail`, `ponytail-review` and others (63 skills in total) |
+| Stack skills | `backend-*`, `frontend-*`, `flutter-*`, `react-standard`, `nextjs-*`, `tanstack-*`, `zod-schema`, `zustand-store`, `github-flow`, `ponytail`, `ponytail-review` and others (65 skills in total) |
 | Sub-agents | `designer`, `contract`, `backend`, `frontend`, `mobile`. Bundled for Claude Code; for Codex and Cursor they are installed once with `tools/install-agents.sh` (see Install). Without them plans run with `Execution: inline` |
-| Tools | `tools/resolve-skill.sh` (finds a skill, nearest copy first), `tools/check-plugin.sh` (static checks), `tools/build-hosts.sh` (generates per-host agent files), `tools/install-agents.sh` (opt-in install of agents for Codex and Cursor), `tools/scaffold-be.sh` (copies the `backend-standard` starter into a new Go project; `/project-scaffold` runs it) |
+| Tools | `tools/resolve-skill.sh` (finds a skill, nearest copy first), `tools/check-plugin.sh` (static checks), `tools/build-hosts.sh` (generates per-host agent files), `tools/install-agents.sh` (opt-in install of agents for Codex and Cursor), `tools/handoff-status.sh` (status of handoff files for `/team-status`), `tools/scaffold-be.sh` (copies the `backend-standard` starter into a new Go project; `/project-scaffold` runs it) |
 
 Skill lookup order: project folders (`.cursor/skills`, `.claude/skills`, `.agents/skills`, walking up from the repo), then `~/.cursor/skills`, `~/.agents/skills`, `~/.claude/skills`, then this plugin's `skills/`. The nearest copy wins whole, with no merging, so a project can override any skill.
 
@@ -76,6 +76,7 @@ Work in the project you are building (the workspace), not in this repository.
 | Frontend only | `/plan-fe` | `docs/handoffs/<feature>/plan-fe.md` |
 | Backend only | `/plan-be` | `docs/handoffs/<feature>/plan-be.md` |
 | Flutter app only | `/plan-mobile` | `docs/handoffs/<feature>/plan-mobile.md` |
+| Design only (own step, or a Figma frame) | `/plan-design` | `plan-design.md`, then `01-design.md` |
 | Several scopes | `/plan-contract` first, then `/plan-be` and `/plan-fe` (one `/plan-fe` per frontend role) | `00-brief.md`, `01-design.md`, `02-contract.md`, then one plan each |
 | Small single-scope change (at most 2 files, no contract) | `/plan-be light: <request>` or `/plan-fe light: <request>` | one task block in chat, no file |
 
@@ -86,6 +87,19 @@ For a feature that involves money, permissions, a state change with rules, a mul
 **4. Approve in a new message.** The plan header says `Execution: inline` (light mode, or one task touching at most 3 files) or `sub-agent` (one agent per task). You set `01-design.md` and `02-contract.md` to `approved` after `/review-standards handoff`; agents only ever write `draft`.
 
 **5. Review gates run during the work.** `/review-standards code` runs after each task marked `review: yes` and once over the whole plan. Agents never run `git add`, `git commit` or `git push`; you decide that afterwards (for example with `/github-flow`).
+
+**Team mode (optional).** Add a `team:` block to `AGENTS.md` (role, owner, files it signs) and several people can work apart: design writes `01-design.md` (a Figma node works as the reference), frontend and mobile start once `02-contract.md` is approved without waiting for the backend, contract changes go through `change-requests/` files, and `/team-status` shows who waits on whom (it can also publish a snapshot page as a Claude Artifact). Without `team:` everything above works unchanged. Rules: [`skills/agent-workflow/references/team.md`](skills/agent-workflow/references/team.md).
+
+Example (in `AGENTS.md`, one key per role the project has; `approves` lists the handoff files that role must sign):
+
+```yaml
+team:
+  design:   { owner: Mali,   approves: [01-design.md] }
+  backend:  { owner: Somsak, approves: [02-contract.md] }
+  frontend: { owner: Noy,    approves: [02-contract.md] }
+```
+
+`02-contract.md` becomes `approved` only when backend and frontend have both signed (`approved-by: [backend, frontend]` in its frontmatter, written when the owner says so). `/team-status <feature>` flags a file marked approved that is still missing a signature.
 
 Other commands:
 
