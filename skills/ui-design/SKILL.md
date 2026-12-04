@@ -35,6 +35,8 @@ No row fits, two fit equally, or the note is unclear: take the safer one (denser
 - The page title says what the page is, in the user's words. A subtitle only when it adds information.
 - Group by proximity before borders, borders before backgrounds, backgrounds before shadows.
 - Status color is for status. Brand color is for the primary action and the current place. Never both on one element.
+- Squint test (write the order you intend in the `Visual:` line): at a glance the primary action, then the page title, then the main group are found in that order. Two regions that compete mean one is wrong.
+- Space follows the grouping: tight inside a group, wider between groups, more space above a heading than below it, each by a token step of the project (section 3). Content of different kinds is not laid out as identical tiles.
 
 ## 3. Density and spacing
 - Write spacing by the project's token name (`space-4`, `theme.spacing(2)`), never in pixels.
@@ -84,6 +86,7 @@ If the design system or the reference shows another icon for an action, it wins.
 - Name colors by role token (background, surface, border, primary, destructive, status), never by hex.
 - One accent. Text and meaningful icons meet WCAG AA contrast. Status never relies on color alone: add text or an icon.
 - Type uses the design system's families and scale. Add no new font. Lao rules are in `ux-heuristics` section B.
+- Text on a colored surface is white, black or a shade of that surface's hue, never neutral gray (contrast still decides).
 
 ## 8. Self-check (designer before reporting; reviewer in `/review-standards ux`)
 1. `Personality:` is present with its source.
@@ -109,6 +112,7 @@ Read only what the screen needs; the table is the whole rule. A file you skip is
 | `motion-catalog.md` | a kind of motion is not in the table of `motion.md` section 2, or you need the level or reduced-motion variant of a kind | `motion.md` section 2 covers every motion on the screen |
 | `motion-performance.md` | before calling any motion smooth, and when building or auditing motion | a spec that makes no claim about smoothness |
 | `effects.md` | the Personality is Customer app or Self-serve, or the brief, design system, task `references:` or a reference screen shows or names gradient, glass, blur, shadow, elevation, transparency or decoration | none of those: write `Effects: none` |
+| `craft.md` | the Personality is Customer app or Self-serve, or you write a `Visual:` line with cards, a dashboard, a hero or a status bar | Back office, Work tool or Official service with a design system: `effects.md` already covers it |
 | `illustration.md` | the same Personality, or they show or name image, picture, hero, illustration, banner, voucher, Lottie or Rive | none of those: write `Images: none` |
 
 A builder (`frontend`) also reads `references/motion.md` and `references/effects.md` of the theme skill (`frontend-theme-mui`, `frontend-theme-shadcn`) when it builds that kind of element. `ui-audit` and `motion-audit` read these files themselves.

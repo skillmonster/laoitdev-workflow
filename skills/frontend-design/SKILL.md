@@ -57,6 +57,16 @@ If the brief does not pin down what the product or subject is, pin it yourself b
 
 ---
 
+## Direction, default faces, light or dark (brand-facing screens and new design systems)
+
+- When `00-brief.md` has `Direction: <sentence>`, it is the user's thesis. Build the Signature and the token brainstorm inside it; never replace it with your own. `Direction: none` means no thesis was given: follow the nearest existing screen and list options under Open questions.
+- A Direction never raises a motion level or an effect: those still need an explicit `Motion:` or `Effects:` line (`ui-design` `SKILL.md` section 0).
+- Neutrals may lean a few percent toward the brand hue, and text on a colored surface is a shade of that surface's hue, never gray. Only where you create the palette: a design system or theme that has tokens keeps them.
+- When you must propose a new Latin face, avoid the faces that detectors flag as overused (the list in Impeccable's detector): Inter, Roboto, Open Sans, Lato, Montserrat, Arial, Helvetica, Fraunces, Instrument Sans, Instrument Serif, Geist, Geist Mono, Mona Sans, Plus Jakarta Sans, Space Grotesk, Recoleta, unless the brief gives a reason. A design system's or theme's font is never replaced by this list. The Lao face is chosen first (`ux-heuristics` section B).
+- Light or dark follows where and how the screen is used (a clerk's bright office, a citizen's phone at night). Write that one sentence in `Visual:`; do not take it from the category.
+
+---
+
 ## Design principles
 
 **Hero discipline.** The hero is a thesis — open with the most characteristic thing in the subject's world. Hard constraints: maximum two lines on desktop for the headline; maximum twenty words and four lines for subtext; primary CTA visible without scrolling; navigation single-line at desktop, maximum 80 px tall. A big number with a small label, supporting stats, and a gradient accent is the template answer — only use it if that is truly the best option.

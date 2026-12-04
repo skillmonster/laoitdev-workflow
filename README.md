@@ -150,6 +150,8 @@ Edit agents only in `agents-src/`; `check-plugin.sh` fails when the generated fi
 
 The question method in `skills/plan-contract/references/grill.md` is adapted from the `grilling` skill in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Copyright (c) 2026 Matt Pocock), rewritten for this workflow.
 
+The craft checks in `skills/ui-audit` (step 9) and `skills/ui-design/references/craft.md` are adapted from the detector rules of [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), rewritten for this workflow.
+
 ## License
 
 MIT, Copyright (c) 2026 LaoITdev. See `LICENSE`. `skills/frontend-design` carries its own `LICENSE.txt`.
