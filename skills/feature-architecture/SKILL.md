@@ -61,6 +61,20 @@ src/
 
 ---
 
+## Where test files go
+
+| Test | File |
+|---|---|
+| Unit or component test of `foo.ts` / `FooBar.tsx` | `foo.test.ts` / `FooBar.test.tsx` in the **same folder** as the file it tests |
+| End-to-end (Playwright) | `<repo>/e2e/<flow>.spec.ts`, outside `src/` |
+| API mocks (msw) | `src/mocks/`; their tests sit next to them like any other file |
+| Fixtures used by one test | next to that test (`foo.fixture.ts`) |
+
+- `.test.` is for unit tests and `.spec.` is for e2e. The runner keeps them apart by folder: Vitest or `bun test` only reads `src/`, Playwright only reads `e2e/`.
+- No `__tests__/` or `tests/` folders, inside or outside `features/`. Feature folders keep the folders listed above, and each test file sits next to the file it tests.
+
+---
+
 ## Canonical Feature Folder Layout
 
 On **Next.js** projects, add one more folder alongside these — `actions/`, holding the feature's Server Actions (`create-your-feature.action.ts`, …). It replaces the mutation hooks in `hooks/`. See `nextjs-server-actions`.

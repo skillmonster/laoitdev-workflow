@@ -27,12 +27,12 @@ Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for its real request). Onl
   agent: backend
   skills: <backend-standard>, <backend-auth>, <backend-error-validation>, <backend-request-response>, <backend-mysql | backend-postgres>
   references: <backend-standard/references/v2.md | v3.md>, <backend-auth/references/jwt-hs256.md | session-db.md | oidc-jwks.md> (only the one the model picks)
-  files: <repo>/internal/models/auth.go, <repo>/internal/utils/auth_context.go, <repo>/internal/utils/<token helpers of the reference>, <repo>/internal/middleware/auth.go, <repo>/internal/middleware/roles.go, <repo>/internal/middleware/login_limit.go, <repo>/internal/repository/auth_repository.go, <repo>/internal/service/auth_service.go, <repo>/internal/handler/auth_handler.go, <repo>/internal/routes.go, <repo>/internal/config/config.go, <repo>/cmd/api/main.go, <repo>/migrations/002_users.sql, <repo>/internal/handler/auth_handler_test.go
+  files: <repo>/internal/models/auth.go, <repo>/internal/utils/auth_context.go, <repo>/internal/utils/<token helpers of the reference>, <repo>/internal/middleware/auth.go, <repo>/internal/middleware/roles.go, <repo>/internal/middleware/login_limit.go, <repo>/internal/repository/auth_repository.go, <repo>/internal/service/auth_service.go, <repo>/internal/handlers/auth_handler.go, <repo>/internal/routes.go, <repo>/internal/config/config.go, <repo>/cmd/api/main.go, <repo>/migrations/002_users.sql, <repo>/internal/handlers/auth_handler_test.go
   touch: auth.go (middleware): stub replaced by the reference's Auth; 002_users.sql: users from models.Account (id, username unique, password_hash, role, active, timestamps); session model adds the sessions table of the reference; OIDC adds subject; a seed only when Q3 settled who creates the first user
   read-also: <repo>/internal/utils/context.go, <repo>/internal/utils/errors.go, <repo>/internal/errors/errors.go
   reuse: use GetUserIDAsInt (utils/context.go); use Unauthorized, Forbidden, TooManyRequests (internal/errors); none other
   inputs: 00-brief.md
-  tests: <repo>/internal/handler/auth_handler_test.go: the eight checks of backend-auth section 6 (the reference's test file)
+  tests: <repo>/internal/handlers/auth_handler_test.go: the eight checks of backend-auth section 6 (the reference's test file)
   review: yes (security)
   probe: no
   done-when: verify passes with those tests; curl GET /api/v1/auth/profile without a token -> 401 {message, code}; the login limiter answers 429 on the 11th attempt in a minute (a test); the Standards check items of backend-auth section 7 pass; with a seeded user login -> 200 with session.token, else "not checked: no user"
