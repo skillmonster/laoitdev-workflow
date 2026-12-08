@@ -2,7 +2,7 @@
   "name": "laoitdev-workflow",
   "displayName": "LaoITdev Workflow",
   "description": "LaoITdev agent workflow: plan skills (fe, be, mobile, contract), review gates and the stack skills they read.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "skills": "./skills/",
   "hooks": "./hooks/hooks-cursor.json"
 }
