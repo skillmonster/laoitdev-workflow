@@ -319,8 +319,8 @@ func Register(app *fiber.App, db *sql.DB, verifier *utils.OIDCVerifier) {
 ## Test file (a local JWKS server from `httptest` and a generated RSA key; never the real IdP)
 
 ```go
-// smoke/auth_test.go
-package smoke
+// internal/handlers/auth_handler_test.go
+package handlers_test
 
 import (
 	"context"

@@ -474,8 +474,8 @@ func Register(app *fiber.App, db *sql.DB, cfg *config.Config, validate *validato
 ## Test file (fake repository; the eight checks of SKILL.md section 6, plus logout)
 
 ```go
-// smoke/auth_test.go
-package smoke
+// internal/handlers/auth_handler_test.go
+package handlers_test
 
 import (
 	"bytes"

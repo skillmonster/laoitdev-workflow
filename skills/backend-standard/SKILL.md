@@ -122,6 +122,14 @@ Keep `config/`, `database/`, `middleware/`, `utils/` free of business rules — 
 feature reuses. Name files by entity and layer (`user_service.go`), so a feature reads as
 `user_handler.go` → `user_service.go` → `user_repository.go` → `models/user.go`.
 
+**A feature that outgrows its layer gets a subpackage.** When one feature has more than about 10
+code files in one layer folder, move them into a subpackage of that layer, along with their tests:
+`internal/service/dashboard_*.go` → `internal/service/dashboard/`. Other layers stay flat until
+they cross the line too. A subpackage never imports its parent layer package (`service/dashboard`
+must not import `service`). If it needs something from there, move that piece into the
+subpackage or into `models`. The import goes one way only: the parent may import the subpackage.
+The 10-file line is our own rule. Go doesn't set one.
+
 DTOs, entity structs, response DTOs, and constants for an entity all live in one file:
 `internal/models/{entity}.go`.
 
@@ -195,6 +203,36 @@ Add project-specific getters (`GetTenantID`, `GetRole`, …) alongside it in `in
 - **Repository** — integration tests against a real (or containerized) database.
 - **Handler** — tests with a mocked service, asserting status codes and response shape.
 - Table-driven tests, named by behavior: `TestCreateUser_DuplicateEmail`.
+
+### Where test files go
+
+Go's own rule (go.dev/doc/code#Testing, pkg.go.dev/testing): a test is a `_test.go` file in the
+**same directory** as the code it tests. Go has no official `test/` folder.
+
+| Test | File | Package |
+|---|---|---|
+| Unit test of `x.go` | `x_test.go` next to it: `internal/service/user_service.go` → `internal/service/user_service_test.go` | `service` (same package) when it needs unexported code; else `service_test` |
+| Handler (mocked service, `app.Test`) | `internal/handlers/user_handler_test.go` | `handlers_test` |
+| Repository against a real DB | `internal/repository/user_repository_test.go`, first line `//go:build integration` | `repository` |
+| Whole router through HTTP (route wiring, middleware order) | next to the code that builds the router, `//go:build integration` when it needs a DB | that package |
+| Fixtures (JSON, SQL, golden files) | `testdata/` inside the package directory; the go tool ignores that folder | — |
+| Fakes and helpers shared by 2+ packages | `internal/testutil/` (a normal package; only `_test.go` files import it) | `testutil` |
+
+Rules:
+- One code file, one test file: `board_handler.go` → `board_handler_test.go`. Put each case in a
+  `t.Run` subtest inside that file. Don't start a new file per case (`board_patch_test.go`,
+  `board_order_test.go`, …). A file with no matching code file is wrong.
+- Default to the black-box package (`service_test`). Use the same package (`service`) only when
+  the test needs unexported code.
+- Never put tests in `cmd/api`. `main` only wires, so there is nothing there to test. Tests in
+  `package main` can't be imported or split up, and the folder fills up with every feature's HTTP
+  tests. If a test needs the full app, move the app builder (`newApp`, routes) out of `main` into
+  an `internal/` package and test it there.
+- Gate integration tests one way: `//go:build integration` plus one env var
+  (`TEST_DATABASE_URL`) that each test skips on when it's empty. `go test ./...` runs unit tests
+  only. `go test -tags integration ./...` runs everything.
+- No top-level `test/`, `tests/`, `smoke/` or `__tests__/` folder for Go. (`golang-standards/project-layout`
+  allows `/test`, but says it is not an official standard; we don't use it.)
 
 ---
 
