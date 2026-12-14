@@ -25,14 +25,17 @@ Read when you write a screen spec, a component, or review either. A design syste
 | Moving content | 2.2.2 Pause, Stop, Hide | A | Anything that moves by itself for more than 5 s has pause, stop or hide (carousels: `motion.md` 2c). |
 | Flashing | 2.3.1 Three Flashes | A | Nothing flashes more than 3 times in a second. |
 | Interaction motion | 2.3.3 Animation from Interactions | AAA | Adopted as Major: motion from a user action can be turned off (`prefers-reduced-motion`; `motion.md` rule 5). |
+| Skip link | 2.4.1 Bypass Blocks | A | Blocks repeated across pages (header, menu, sidebar) can be skipped: a skip link to the main content, the first stop on Tab. |
 | Focus order | 2.4.3 Focus Order | A | Tab order follows reading order; opening a dialog moves focus into it and closing returns it to the trigger. |
 | Focus visible | 2.4.7 Focus Visible | AA | A visible focus indicator on every keyboard-operable control. Never `outline: none` without a replacement. |
 | Focus not hidden | 2.4.11 Focus Not Obscured (Minimum) | AA | A focused control is not fully covered by a sticky header, bottom bar or toast. Matters on mobile with a fixed bottom navigation. |
 | Gestures | 2.5.1 Pointer Gestures | A | Anything done by swipe or multi-finger also works with single taps (carousel arrows). |
 | Dragging | 2.5.7 Dragging Movements | AA | Anything done by dragging also works without dragging (reorder with up and down buttons). |
 | Target size | 2.5.8 Target Size (Minimum) | AA | Pointer targets at least 24 by 24 CSS px, or enough spacing around smaller ones. `team default`: 44 by 44 for the main controls on touch screens (2.5.5 is the AAA version of this). |
+| Consistent help | 3.2.6 Consistent Help | A | Help that repeats across pages (contact details, chat, FAQ link, help bot) keeps the same relative order on every page. |
 | Errors | 3.3.1 Error Identification | A | The field in error is named and the error is described in text, beside the field, in both languages. |
 | Labels | 3.3.2 Labels or Instructions | A | Every input has a visible label or instruction; placeholder text is not a label. |
+| Redundant entry | 3.3.7 Redundant Entry | A | What the user already entered in the same process is filled in or offered to pick, not typed again. Except when re-entry is essential, needed for security, or the old value is no longer valid. |
 | Sign-in | 3.3.8 Accessible Authentication (Minimum) | AA | No puzzle or memory test is the only way in: allow paste into password fields and password managers. |
 | Name, role, value | 4.1.2 Name, Role, Value | A | A custom control exposes a name and role, and its state (selected, expanded, pressed, busy). Use the native element or the library component first. |
 | Status messages | 4.1.3 Status Messages | AA | A toast, count change or "added to cart" is announced without moving focus (live region). |

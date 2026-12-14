@@ -20,7 +20,7 @@ Check in `01-design.md`:
 2. **Real-world match**: labels use words users already use (see B and C), not table or field names.
 3. **Control and freedom**: reversible actions offer undo or cancel; every flow has a way back; leaving a half-filled form warns instead of losing data.
 4. **Consistency**: the same action has the same label and place on every screen; reuse existing components (`Reuses:` paths exist).
-5. **Error prevention**: validate before submit, constrain inputs (pickers, masks), confirm destructive or irreversible actions with a summary of what will happen.
+5. **Error prevention**: validate before submit, constrain inputs (pickers, masks), confirm destructive or irreversible actions with a summary of what will happen. In forms: no error on a field before the user has finished it; submit stays enabled until a submit is running (pressing it shows what is missing); never block paste; accept the usual ways of writing a value (spaces or dashes in a phone number) and normalize it.
 6. **Recognition over recall**: options, selected filters and earlier choices stay visible; nothing to remember across screens.
 7. **Flexibility**: a fast path for frequent users (defaults, search, bulk action) without hiding the basic path.
 8. **Minimalism**: one main task per screen; nothing shown that the task does not need.

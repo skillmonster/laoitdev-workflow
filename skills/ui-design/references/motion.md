@@ -66,7 +66,7 @@ The Personality sets the starting level (section 1a) and these limits at any lev
 ## 4. Rules
 1. Move only `transform` and `opacity`. Color, background and shadow may change on hover and focus. Never animate width, height, top, left or margin; use the library's collapse component for height.
 2. Each motion shows where something came from, what changed, or that the system responded. Anything else is cut.
-3. Input never waits for an animation, and animations can be interrupted.
+3. Input never waits for an animation, and animations can be interrupted. An interrupted or skipped animation still ends in the right state: never rely on `transitionend` or `animationend` alone to set it.
 4. Data arrival causes no layout jump; a skeleton has the shape of the final layout. Stagger only 5 items or fewer, 30 ms apart, and never in a Work tool or Back office. A list longer than 5: the first 5 stagger and the rest appear with no motion (never join the 5th item's timing); a longer stagger is a decision for the user under `Open questions`.
 5. Reduced motion (`prefers-reduced-motion: reduce`): remove movement and scale, keep opacity fades at 100 ms or less (or none), stop looping animations (a shimmer becomes static). The design system's own rule wins.
 6. Optimistic update for toggles and reorders where the contract allows a rollback: the new state shows at once.
