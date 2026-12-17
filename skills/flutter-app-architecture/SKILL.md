@@ -29,6 +29,7 @@ lib/
 ```
 
 - A feature is `snake_case`. The folder is `presentation` (not `presentations`). Sub-screens of a flow go in `pages/<flow>/` and `widgets/<flow>/`.
+- A page file holds only its page class (and that page's `State` class). Every other widget class the page needs goes to `presentation/widgets/`, one widget per file, so `widgets/` exists as soon as a page has a widget of its own.
 - Used by **one** feature: keep it in that feature. Used by **two or more**: move it to `shared/` first. A feature never imports another feature's folder (the only exception is a G7 case that the plan accepted in a task's `reuse:` line).
 - `core/` knows nothing about a feature. `shared/` may be used by every feature but depends on none.
 
@@ -141,7 +142,7 @@ class FollowingEventCubit extends Cubit<FollowingEventState> {
 | It is | Put it in |
 |---|---|
 | a screen's logic and state | `features/<f>/presentation/bloc` |
-| a widget used only by one screen | `features/<f>/presentation/widgets` |
+| a widget used only by one screen (never a second class in the page file) | `features/<f>/presentation/widgets` |
 | a widget used by 2+ features | `shared/widgets` |
 | an entity/model used by 2+ features | `shared/entities` + `shared/models` |
 | a pure helper (format, validate) | `core/utils` |

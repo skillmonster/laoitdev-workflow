@@ -90,7 +90,7 @@ State and DI move to bloc and get_it first; routing and i18n stay on GetX until 
 |---|---|
 | State management | the rules of `flutter-app-state` §2–5 (usecases-only constructor, sealed `Equatable` states, `isClosed` after `await`, `registerFactory`); no `Get.*` outside pages and widgets; no business logic in widgets. |
 | Standard | naming, imports, no hex, no literals, both language files, no `print`. |
-| Project structure | files live in the layer and feature folder the architecture skill names; nothing imported from another feature's folder (except a G7 exception the plan accepted). |
+| Project structure | files live in the layer and feature folder the architecture skill names; nothing imported from another feature's folder (except a G7 exception the plan accepted). A page file has no widget class besides the page and its `State`; those live in `presentation/widgets/`. |
 | Architecture | `presentation → domain ← data`; domain has no Flutter, Dio or Get import; the OOP rules in `flutter-app-architecture` hold. |
 | Errors | every repository method returns `Result`; failures show through a `BlocListener`, not a raw dialog from a bloc. |
 | Testing | the `tests:` promise is kept; new bloc has `blocTest` cases for success, empty and failure. |
