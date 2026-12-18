@@ -1,0 +1,19 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static plugin checks
+        run: bash tools/check-plugin.sh
+      - name: Generated agent files are up to date
+        run: bash tools/build-hosts.sh --check
