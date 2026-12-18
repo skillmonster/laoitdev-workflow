@@ -19,4 +19,7 @@ bash tools/build-hosts.sh --check >/dev/null || bad "generated agent files are s
 # 6 JSON files parse
 for f in .claude-plugin/*.json .codex-plugin/plugin.json .cursor-plugin/plugin.json .agents/plugins/marketplace.json hooks/*.json; do
   python3 -c "import json,sys;json.load(open('$f'))" 2>/dev/null || bad "bad JSON $f"; done
+# 7 the SKILL.md of a start-* skill stays at most 12 KB (the rest goes in references/)
+for f in skills/start-*/SKILL.md; do [ -f "$f" ] || continue
+  [ "$(wc -c < "$f")" -le 12288 ] || bad "$f is over 12 KB (move detail into references/)"; done
 [ $fail = 0 ] && echo "OK: plugin checks passed ($(ls skills | wc -l | tr -d ' ') skills)"; exit $fail
