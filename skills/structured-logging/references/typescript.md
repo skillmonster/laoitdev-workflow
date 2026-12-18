@@ -1,5 +1,7 @@
 # TypeScript / Next.js
 
+The Pino setup and the logger module below apply to any Node TypeScript service. The middleware, `next.config`, `headers()` and `instrumentation.ts` parts are Next.js; for **TanStack Start** read `start.md`.
+
 Pino, configured to emit the contract field names rather than its own defaults.
 
 ## Contents

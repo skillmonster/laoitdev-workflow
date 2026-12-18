@@ -1,9 +1,13 @@
 ---
 name: react-tanstack-router
-description: "How to use TanStack Router for file-based routing on React + Vite projects (react-standard). Use this whenever creating new route files, adding search params validation, using loaders, or navigating programmatically — or when the user says 'add a new page/route', 'read this param from the URL', 'redirect after this action', 'add a breadcrumb', or 'protect this route', even without naming TanStack Router. Covers createFileRoute, validateSearch with Zod, beforeLoad, loader prefetch, useSearch, useParams, useNavigate, and Link. Vite-only — on a Next.js App Router project (nextjs-standard) routing is file-based via the app/ directory instead; don't use this skill there, and use nextjs-nuqs for URL search-param state."
+description: "How to use TanStack Router for file-based routing on TanStack Start projects (start-standard) and on existing React SPA projects on Vite (react-standard). Use this whenever creating new route files, adding search params validation, using loaders, or navigating programmatically — or when the user says 'add a new page/route', 'read this param from the URL', 'redirect after this action', 'add a breadcrumb', or 'protect this route', even without naming TanStack Router. Covers createFileRoute, validateSearch with Zod, beforeLoad, loader prefetch, useSearch, useParams, useNavigate, and Link. Not for Next.js — on a Next.js App Router project (nextjs-standard) routing is file-based via the app/ directory instead; don't use this skill there, and use nextjs-nuqs for URL search-param state."
 ---
 
 # Routing with TanStack Router
+
+- **TanStack Start:** read this file and `references/start.md` (setup through `getRouter()`, loaders that run on both sides, auth through a server function).
+- **React SPA (Vite, existing projects):** read this file; setup is in `react-standard`.
+- **Next.js:** do not use this skill (`nextjs-standard`, `nextjs-nuqs`).
 
 ## Core Invariants (always enforced — never violate)
 
@@ -17,6 +21,7 @@ description: "How to use TanStack Router for file-based routing on React + Vite 
 ## References
 
 Read the relevant file when you need it:
+- `references/start.md` — what differs on TanStack Start: `getRouter()`, root route, isomorphic loaders, auth with a server function, server-side search validation
 - `references/navigation-blocking.md` — `useBlocker`, custom dialog with `withResolver`, `Block` component, options table
 - `references/authenticated-routes.md` — auth enforced in `beforeLoad` with `redirect`, one pathless `_layout` route guarding every child, router context setup
 
@@ -293,4 +298,4 @@ loader: async ({ params, context }) => {
 }
 ```
 
-Router setup and `RouterContext` implementation live in `src/core/router/` — see `react-standard` for the full config.
+Router setup and `RouterContext` implementation live in `src/core/router/` — see `react-standard` for the full config. This `auth` field is the React SPA pattern; on Start the router is built by `getRouter()` and the session cookie is httpOnly, so the guard asks a server function instead (`references/start.md`).

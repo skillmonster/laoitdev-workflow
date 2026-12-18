@@ -1,9 +1,14 @@
 ---
 name: tanstack-form
-description: "How to build forms using TanStack Form v1 with the shared useAppForm hook and App* field components. Use this whenever creating or modifying any form — create forms, update/edit forms, filter forms, or modal forms. Also use this the first time a project builds a form at all: it covers bootstrapping the createFormHookContexts/createFormHook infrastructure from scratch, not just using it once it exists. Covers step-by-step form setup, every field component, useSelector/form.Subscribe reactivity (useStore is deprecated), withForm/withFieldGroup/useTypedAppFormContext/form.FormGroup composition, Zod schema, field listeners, nested/array fields, and submit patterns."
+description: "How to build forms using TanStack Form v1 (TanStack Start, Next.js or React+Vite) with the shared useAppForm hook and App* field components. Use this whenever creating or modifying any form — create forms, update/edit forms, filter forms, or modal forms. Also use this the first time a project builds a form at all: it covers bootstrapping the createFormHookContexts/createFormHook infrastructure from scratch, not just using it once it exists. Covers step-by-step form setup, every field component, useSelector/form.Subscribe reactivity (useStore is deprecated), withForm/withFieldGroup/useTypedAppFormContext/form.FormGroup composition, Zod schema, field listeners, nested/array fields, and submit patterns."
 ---
 
 # TanStack Form — Step-by-Step
+
+> **Which stack?** Run `frontend-standard` detection if unsure.
+> - **TanStack Start:** read this file. Only the `onSubmit` call and the `TFunction` import differ (Start submits through a server function).
+> - **React SPA (Vite, existing projects):** read this file; the Vite `onSubmit` is the default shown here (this skill has no `references/react-spa-vite.md`, nothing is Vite-only).
+> - **Next.js:** follow the existing Next.js notes in this file.
 
 The project uses TanStack Form v1 with a shared `useAppForm` hook that pre-binds all field and form components. Always use this instead of raw `useForm`.
 
@@ -16,7 +21,8 @@ The project uses TanStack Form v1 with a shared `useAppForm` hook that pre-binds
 - Submit via `form.handleSubmit()` — always call `e.preventDefault()` first
 - Use `<form.SubmitButton>` rather than a raw `<Button type="submit">`
 - **Never pass `form: any` as a prop** — use `withForm` to split sections instead
-- **What `onSubmit` calls is framework-specific:** on Vite, `await mutation.mutateAsync(value)`; on Next.js, `await executeAsync(value)` from `useAction` — read **`nextjs-server-actions`** for the full submit/error-mapping pattern
+- **Reset the form only after a successful submit** (`form.reset()` when the call succeeded). On an API error keep the values and show the error; clearing them makes the user retype everything *(found in a Start dry run; see `start-server-functions` → `references/crud.md`)*.
+- **What `onSubmit` calls is framework-specific:** on Vite, `await mutation.mutateAsync(value)`; on Start, the same call, where `mutation` is a `useMutation` whose `mutationFn` calls the server function through `useServerFn` (`save({ data: value })`; without Query, `await save({ data: value })` in `onSubmit`; see `start-server-functions`); on Next.js, `await executeAsync(value)` from `useAction` — read **`nextjs-server-actions`** for the full submit/error-mapping pattern
 
 ---
 
@@ -226,7 +232,7 @@ Both live in `features/your-feature/schemas/your-feature.schema.ts`.
 
 ```ts
 import { z } from 'zod'
-import type { TFunction } from 'i18next'   // Vite; on Next.js see the note below
+import type { TFunction } from 'i18next'   // Vite and Start (react-i18next); on Next.js see the note below
 import { formOptions } from '@tanstack/react-form'
 
 // Zod schema — factory so translated error messages are generated at runtime

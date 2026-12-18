@@ -18,6 +18,7 @@ The distinction that decides everything else is **library vs application**:
 **Contents**
 - Go: ldflags, version package, /health
 - React SPA (Vite): package.json, define, footer
+- TanStack Start: define reaches the server, the browser and server functions
 - Next.js: where Next.js reads the version
 - The container: image tag and label
 - Summary: one table of all places
@@ -158,6 +159,22 @@ app.Get("/version", func(c *fiber.Ctx) error {
 Keep this separate from `/healthz`. Health is polled by the orchestrator and
 should stay trivial; version is for humans debugging "which build is actually
 running".
+
+---
+
+## TanStack Start
+
+Start is built with Vite, so the Vite method above works and `package.json` `version` follows the same two strategies (CI writes it at release, or pin it and inject the real version). Checked on `@tanstack/react-start` 1.170.1 in a production build: with
+
+```ts
+// vite.config.ts
+export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? '0.0.0-dev') },
+  // ...
+})
+```
+
+and `declare const __APP_VERSION__: string` in a `.d.ts` file, the value appeared in the **server-rendered HTML**, inside a **server function**, and in the **client bundle**. Use it in all three places without a second mechanism. The running server can report its version from a server route (for `/health`) that returns the constant. `VITE_`-prefixed variables reach only the browser build, and are fixed at build time, so the build step must receive `APP_VERSION`.
 
 ---
 

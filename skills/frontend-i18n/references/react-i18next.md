@@ -1,4 +1,6 @@
-# react-i18next (React + Vite)
+# react-i18next (TanStack Start and React SPA on Vite)
+
+Sections 1 to 7 are written for the Vite SPA setup. On **TanStack Start** the component-side API (`useTranslation`, `<Trans>`, interpolation, plurals, type-safe keys) is identical; the bootstrapping and language switching differ: read **section 8** instead of the config described below.
 
 The Vite project uses `i18next` + `react-i18next` with a **single `translation` namespace**, so every key is addressed by its full path (`ministries.createSuccess`) with no namespace argument. Config and bootstrapping live in `src/core/config/i18n.config.ts`, imported for side effects in `__root.tsx` — see `react-standard` → `references/core-infrastructure.md`.
 
@@ -216,3 +218,49 @@ declare module 'i18next' {
 ```
 
 With this in place, the English file is the schema: a key that exists only in `lo` is a type error at every call site, which is the earliest possible place to catch the mismatch.
+
+---
+
+## 8. TanStack Start: server rendering
+
+The Vite setup above imports a **global** i18next config for its side effects. Do not do that on Start: the server handles many users at once, and a shared instance can show one user another user's language. Use **one i18next instance per render tree** (per request on the server, once in the browser). Checked on `@tanstack/react-start` 1.170.1: 40 concurrent requests on a production build with alternating `lo` and `en` cookies, no response contained the other language, Lao text was not escaped, and the browser console stayed empty.
+
+```ts
+// server/lang.functions.ts: the language comes from a cookie
+export const getLang = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<'lo' | 'en'> => (getCookie('lang') === 'lo' ? 'lo' : 'en'),
+)
+```
+
+```tsx
+// i18n/provider.tsx
+export function I18nProvider({ lang, children }: { lang: Lang; children: React.ReactNode }) {
+  const [i18n] = React.useState(() => {
+    const instance = createInstance()
+    void instance.use(initReactI18next).init({
+      lng: lang, fallbackLng: 'en', resources, interpolation: { escapeValue: false }, initAsync: false,
+    })
+    return instance
+  })
+  return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+}
+```
+
+```tsx
+// routes/__root.tsx
+beforeLoad: async () => ({ lang: await getLang() }),
+component: function Root() {
+  const { lang } = Route.useRouteContext()
+  return <I18nProvider lang={lang}><Outlet /></I18nProvider>
+},
+```
+
+Rules:
+
+- Import the message files into the bundle (`resources`) and initialize synchronously (`initAsync: false`). Loading them asynchronously on the server renders raw keys.
+- The locale comes from the cookie on the server and in the browser, never from `navigator.language` while rendering, so the first browser render matches the server HTML.
+- `beforeLoad` runs on each client navigation, so `getLang` is one request per navigation. If that matters, move it to a root `loader` with a long `staleTime` (not tried).
+- Type-safe keys (section 7) and `<Trans>` work as written.
+- Switching language: write the `lang` cookie from a server function, then `router.invalidate()` so the root context reloads (not run). Format dates and numbers with the same locale and a time zone cookie, never the browser default, or the server and browser text differ.
+- Keep the `lang` cookie `SameSite=Lax`; it is not a secret.
+

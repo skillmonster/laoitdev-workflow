@@ -478,7 +478,7 @@ for tracking compatibility across two repos.
   rules.
 - `references/repo-layouts.md` — backend + frontend in one repo vs two.
 - `references/version-plumbing.md` — where the number lives per stack (Go,
-  Vite, Next.js, Docker) and how it reaches runtime.
+  Vite, TanStack Start, Next.js, Docker) and how it reaches runtime.
 - `references/manual-deploy.md` — no CI, no approver: what to drop, what
   matters more.
 - `references/gitlab.md` — GitLab equivalents and limitations.

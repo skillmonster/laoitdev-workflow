@@ -46,6 +46,7 @@ For a **new** project, give both MUI packages the same major (`^9` for both, or 
 | `sx` prop — why, responsive, theme tokens | `references/sx-prop.md` |
 | Page header, hero, card grid, sticky footer | `references/page-patterns.md` |
 | `ThemeProvider` / `SnackbarContext` implementation | `references/contexts.md` |
+| TanStack Start: providers in `__root.tsx`, Emotion cache, dark mode without a flash or a hydration mismatch | `references/start.md` |
 | `App*` TanStack Form field components (`AppTextField`, `AppSwitch`, `AppSubmitButton`, ...) | `references/form-composition.md` |
 | Version rules: which props exist, what to avoid | `references/v7.md` or `references/v9.md` (see Version Router) |
 | Check a rule against the installed MUI | `scripts/mui-probe.sh <project-dir>` |
@@ -123,7 +124,7 @@ Mode persists in `localStorage` under `'admin-theme-mode'`.
 
 ## Provider Setup
 
-Wrap app in `main.tsx` in this order:
+Wrap app in `main.tsx` in this order (React SPA on Vite; **on TanStack Start use `references/start.md`**: there is no `main.tsx`, and a `ThemeProvider` that reads `localStorage` while rendering fails on the server):
 
 ```tsx
 <QueryClientProvider client={queryClient}>

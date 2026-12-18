@@ -1,11 +1,16 @@
 ---
 name: tanstack-query
-description: "How to use TanStack Query v5 for data fetching, and (on React+Vite/react-standard projects) mutations and cache management. Use this whenever creating hooks for API calls — list queries, single-item queries, create/update/delete mutations, or cache invalidation — or when the user asks to 'fetch this data', 'show a loading/spinner state while it loads', 'cache this so it doesn't refetch every time', 'refresh the list after saving', or 'call the API', even without naming TanStack Query. Covers useQuery, useMutation, query key factories, staleTime defaults, and the service layer pattern. On Next.js App Router (nextjs-standard) projects, reads still use this skill's useQuery patterns, but writes/mutations go through Server Actions instead — see nextjs-server-actions, not useMutation here."
+description: "How to use TanStack Query v5 for data fetching and cache management: on TanStack Start (server functions as queryFn, QueryClient created in getRouter(), mutations through useServerFn + useMutation) and on existing React+Vite/react-standard projects (Axios services, useMutation). Use this whenever creating hooks for API calls — list queries, single-item queries, create/update/delete mutations, or cache invalidation — or when the user asks to 'fetch this data', 'show a loading/spinner state while it loads', 'cache this so it doesn't refetch every time', 'refresh the list after saving', or 'call the API', even without naming TanStack Query. Covers useQuery, useMutation, query key factories, staleTime defaults, and the Start and Vite data layers. On Next.js App Router (nextjs-standard) projects, reads still use this skill's useQuery patterns, but writes/mutations go through Server Actions instead — see nextjs-server-actions, not useMutation here."
 ---
 
 # Data Fetching with TanStack Query
 
-> **On Next.js, the mutation sections below don't apply.** Writes go through Server Actions (`next-safe-action` + Zod) — read **`nextjs-server-actions`**. The query sections still apply when `@tanstack/react-query` is installed. Run `frontend-standard` detection if unsure which framework this project uses.
+> **Which stack?** Run `frontend-standard` detection if unsure.
+> - **TanStack Start:** read this file. Reads call server functions; writes go through `useServerFn` + `useMutation` (rules in `start-server-functions`).
+> - **React SPA (Vite, existing projects):** read this file AND `references/react-spa-vite.md` before writing code (Axios services, client-only fetch hooks, `useMutation` as the write path).
+> - **Next.js:** follow the existing Next.js notes in this file (below).
+
+> **On Next.js, the Start and Vite code below does not apply.** Writes go through Server Actions (`next-safe-action` + Zod) — read **`nextjs-server-actions`**; reads with Query are in **`nextjs-standard`** → `references/tanstack-query-app-router.md`. The rules of this file still apply when `@tanstack/react-query` is installed: the query-key factory, never copying query data into a store, empty defaults, and the invalidation strategy. Run `frontend-standard` detection if unsure which framework this project uses.
 
 ## Core Invariants (always enforced — never violate)
 
@@ -30,36 +35,131 @@ export const YOUR_FEATURE_QUERY_KEYS = {
 }
 ```
 
-## List Query
+## Start: setup
+
+Create the `QueryClient` inside `getRouter()`, never at module level: Start builds a new router per SSR request, and a shared client would leak one user's cache into another's HTML. Connect it with `@tanstack/react-router-ssr-query`, which provides the Query provider and handles dehydration, hydration and streaming. Do not add a second `QueryClient`, a second provider or your own dehydrate call.
+
+```tsx
+// src/router.tsx
+import { QueryClient } from '@tanstack/react-query'
+import { createRouter } from '@tanstack/react-router'
+import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
+import { routeTree } from './routeTree.gen'
+
+export function getRouter() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: 30_000 } }, // example value: pick one to suit the app
+  })
+  const router = createRouter({
+    routeTree,
+    context: { queryClient },
+    defaultPreload: 'intent',
+    defaultPreloadStaleTime: 0, // let Query decide freshness
+  })
+  setupRouterSsrQueryIntegration({ router, queryClient })
+  return router
+}
+```
+
+Declare `queryClient: QueryClient` in `createRootRouteWithContext` so loaders can read it from `context`. Install `@tanstack/react-query` and `@tanstack/react-router-ssr-query` with `bun add`.
+
+## Start: queryOptions over a server function
+
+A route loader runs on the server and in the browser, so a read of private data lives in a server function (`createServerFn`, covered by the global auth middleware, with `.validator()`: see `start-server-functions`). The `queryFn` calls it with `{ data }`. Keep key and function together and share the options between the loader and the component.
+
+```ts
+// features/your-feature/hooks/your-feature.queries.ts
+import { queryOptions } from '@tanstack/react-query'
+import { YOUR_FEATURE_QUERY_KEYS } from '../constants'
+import { getYourFeatures, getYourFeature } from '../server/your-feature.functions'
+import type { YourFeatureFilterParams } from '../types'
+
+export const yourFeaturesOptions = (params: YourFeatureFilterParams) =>
+  queryOptions({
+    queryKey: YOUR_FEATURE_QUERY_KEYS.list(params),
+    queryFn: () => getYourFeatures({ data: params }),
+  })
+
+export const yourFeatureOptions = (id: number) =>
+  queryOptions({
+    queryKey: YOUR_FEATURE_QUERY_KEYS.detail(id),
+    queryFn: () => getYourFeature({ data: { id } }),
+  })
+```
+
+- Put the identity in the key. When search values matter, validate them and put them in both `loaderDeps` and the query key. A key is not access control and never holds a secret.
+- A plain `useQuery` with no prefetch in the loader does not guarantee the data is in the SSR HTML.
 
 ```ts
 // hooks/useYourFeatures.ts
 import { useQuery } from '@tanstack/react-query'
-import { YOUR_FEATURE_QUERY_KEYS } from '../constants'
-import { yourFeatureService } from '../services'
-import type { YourFeatureFilterParams, YourFeature } from '../types'
-import type { APIError } from '@/shared/types/api.types'
+import { yourFeaturesOptions } from './your-feature.queries'
 
 /** One shared reference for the not-loaded-yet case. See "Empty defaults" below. */
 const EMPTY: YourFeature[] = []
 
-export function useYourFeatures(params?: YourFeatureFilterParams) {
-  const { data, isLoading, error, isError } = useQuery({
-    queryKey: YOUR_FEATURE_QUERY_KEYS.list(params || {}),
-    queryFn: ({ signal }) => yourFeatureService.getAll(params, signal),
-  })
-
-  return {
-    yourFeatures: data?.yourFeatures ?? EMPTY,  // field names depend on API response shape
-    totalCount: data?.totalCount || 0,
-    page: data?.page || 1,
-    pageSize: data?.pageSize || 20,
-    isLoading,
-    error: error as APIError | null,
-    isError,
-  }
+export function useYourFeatures(params: YourFeatureFilterParams) {
+  const { data, isLoading, error, isError } = useQuery(yourFeaturesOptions(params))
+  return { yourFeatures: data?.yourFeatures ?? EMPTY, isLoading, error, isError }  // field names depend on API response shape
 }
 ```
+
+> Vite SPA list and single-item hooks (Axios service, `signal`): `references/react-spa-vite.md` → "List Query", "Single Item Query".
+
+## Start: loader prefetch
+
+```tsx
+// routes/_layout/feature/$featureId/index.tsx
+loader: async ({ params, context }) => {
+  await context.queryClient.query(yourFeatureOptions(Number(params.featureId)))
+},
+component: FeatureDetail,   // useSuspenseQuery(yourFeatureOptions(id)) hits the cache; no second call
+```
+
+- `queryClient.query` needs Query 5.102 or later; check the installed version.
+- `await` what decides the main content, title, authorization, redirects or whether the page exists. Secondary data can start without `await` inside the loader and render under `<Suspense>`; attach a `.catch` so a failure is not an unhandled rejection on the server.
+
+> Vite SPA loader prefetch with `ensureQueryData`: `references/react-spa-vite.md` → "Route Loader Prefetch".
+
+## Start: mutations
+
+Write through a server function wrapped by `useServerFn`, inside `useMutation`; invalidate on success and return the promise so the mutation stays pending until the active queries refetch.
+
+```tsx
+// hooks/useUpdateYourFeature.ts
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useServerFn } from '@tanstack/react-start'
+import { YOUR_FEATURE_QUERY_KEYS } from '../constants'
+import { updateYourFeature } from '../server/your-feature.functions'
+import type { YourFeatureUpdateRequest } from '../types'
+
+export function useUpdateYourFeature(id: number) {
+  const queryClient = useQueryClient()
+  const update = useServerFn(updateYourFeature)   // a plain function: redirects and notFound work; no loading state of its own
+
+  return useMutation({
+    mutationFn: (data: YourFeatureUpdateRequest) => update({ data: { id, ...data } }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: YOUR_FEATURE_QUERY_KEYS.lists() }),
+        queryClient.invalidateQueries({ queryKey: YOUR_FEATURE_QUERY_KEYS.detail(id) }),
+      ]),
+  })
+}
+```
+
+Create and delete follow the same shape (see "Cache Invalidation Strategy"). The component uses `mutation.mutate(...)` and `mutation.isPending` as usual.
+
+| After the write | Call |
+|---|---|
+| Query-cache data changed | `queryClient.invalidateQueries` |
+| Loader data or route context changed | `router.invalidate()` |
+| Both changed (a login) | both |
+| The write returns the full updated resource | `setQueryData` |
+
+None of these purge a CDN. On sign-out or account switch, cancel and remove the previous account's private queries yourself, then reload the route context.
+
+> Vite SPA mutations (`useCreateYourFeature`, `useUpdateYourFeature`, `useDeleteYourFeature`), the Axios service layer and "Using Mutations in Components": `references/react-spa-vite.md`.
 
 <a id="empty-defaults"></a>
 ## Empty Defaults
@@ -96,174 +196,6 @@ Once the hook returns a stable empty, **consumers must not re-add a default**. P
 > `react-standard/references/render-performance.md` §3 (Next.js: `nextjs-standard/…`).
 
 ---
-
-## Single Item Query
-
-```ts
-// hooks/useYourFeature.ts
-import { useQuery } from '@tanstack/react-query'
-import { YOUR_FEATURE_QUERY_KEYS } from '../constants'
-import { yourFeatureService } from '../services'
-import type { APIError } from '@/shared/types/api.types'
-
-export function useYourFeature(id: number) {
-  const { data, isLoading, error, isError } = useQuery({
-    queryKey: YOUR_FEATURE_QUERY_KEYS.detail(id),
-    queryFn: ({ signal }) => yourFeatureService.getById(id, signal),
-    enabled: !!id,
-  })
-
-  return {
-    yourFeature: data || null,  // field name depends on API response shape
-    isLoading,
-    error: error as APIError | null,
-    isError,
-  }
-}
-```
-
-## Create Mutation
-
-```ts
-// hooks/useCreateYourFeature.ts
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { YOUR_FEATURE_QUERY_KEYS } from '../constants'
-import { yourFeatureService } from '../services'
-import type { YourFeatureCreateRequest } from '../types'
-
-export function useCreateYourFeature() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (data: YourFeatureCreateRequest) => yourFeatureService.create(data),
-    onSuccess: () => {
-      // Invalidate the list so it refetches
-      queryClient.invalidateQueries({ queryKey: YOUR_FEATURE_QUERY_KEYS.lists() })
-    },
-  })
-}
-```
-
-## Update Mutation
-
-```ts
-// hooks/useUpdateYourFeature.ts
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { YOUR_FEATURE_QUERY_KEYS } from '../constants'
-import { yourFeatureService } from '../services'
-import type { YourFeatureUpdateRequest } from '../types'
-
-export function useUpdateYourFeature(id: number) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (data: YourFeatureUpdateRequest) => yourFeatureService.update(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: YOUR_FEATURE_QUERY_KEYS.lists() })
-      queryClient.invalidateQueries({ queryKey: YOUR_FEATURE_QUERY_KEYS.detail(id) })
-    },
-  })
-}
-```
-
-## Delete Mutation
-
-```ts
-// hooks/useDeleteYourFeature.ts
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { YOUR_FEATURE_QUERY_KEYS } from '../constants'
-import { yourFeatureService } from '../services'
-
-export function useDeleteYourFeature() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (id: number) => yourFeatureService.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: YOUR_FEATURE_QUERY_KEYS.lists() })
-    },
-  })
-}
-```
-
-## Service Layer Pattern
-
-Each feature has a service object in `services/your-feature.service.ts`. The service handles Axios calls; hooks handle caching.
-
-```ts
-import { axiosInstance } from '@/core/api'
-import { YOUR_FEATURE_ENDPOINTS } from '../constants'
-import type { YourFeaturesResponse, YourFeatureDetailResponse, YourFeatureCreateRequest } from '../types'
-
-export const yourFeatureService = {
-  async getAll(params?: YourFeatureFilterParams, signal?: AbortSignal): Promise<YourFeaturesResponse> {
-    const { data } = await axiosInstance.get<YourFeaturesResponse>(
-      YOUR_FEATURE_ENDPOINTS.BASE, { params, signal }
-    )
-    return data
-  },
-
-  async getById(id: number, signal?: AbortSignal): Promise<YourFeatureDetailResponse> {
-    const { data } = await axiosInstance.get<YourFeatureDetailResponse>(
-      YOUR_FEATURE_ENDPOINTS.DETAIL(id), { signal }
-    )
-    return data
-  },
-
-  async create(payload: YourFeatureCreateRequest, signal?: AbortSignal) {
-    const { data } = await axiosInstance.post(YOUR_FEATURE_ENDPOINTS.BASE, payload, { signal })
-    return data
-  },
-
-  async update(id: number, payload: YourFeatureUpdateRequest, signal?: AbortSignal) {
-    const { data } = await axiosInstance.put(YOUR_FEATURE_ENDPOINTS.UPDATE(id), payload, { signal })
-    return data
-  },
-
-  async delete(id: number, signal?: AbortSignal) {
-    const { data } = await axiosInstance.delete(YOUR_FEATURE_ENDPOINTS.DETAIL(id), { signal })
-    return data
-  },
-}
-```
-
-## Using Mutations in Components
-
-```tsx
-const createMutation = useCreateYourFeature()
-
-// In form onSubmit or button handler:
-createMutation.mutate(formData, {
-  onSuccess: () => {
-    showSuccess(t('feature.createSuccess'))
-    navigate({ to: '/feature' })
-  },
-  onError: (error) => {
-    showError(translateError(error))
-  },
-})
-
-// Check pending state for loading UI:
-<Button disabled={createMutation.isPending}>
-  {createMutation.isPending ? t('common.saving') : t('common.save')}
-</Button>
-```
-
-## Route Loader Prefetch
-
-For detail pages, prefetch in the route loader so data is ready before the component renders:
-
-```ts
-// routes/_layout/section/feature/$featureId/index.tsx
-loader: async ({ params, context }) => {
-  await context.queryClient.ensureQueryData({
-    queryKey: YOUR_FEATURE_QUERY_KEYS.detail(Number(params.featureId)),
-    queryFn: ({ signal }) => yourFeatureService.getById(Number(params.featureId), signal),
-  })
-},
-```
-
-The component's `useYourFeature(id)` call then hits the cache immediately.
 
 ## Cache Invalidation Strategy
 

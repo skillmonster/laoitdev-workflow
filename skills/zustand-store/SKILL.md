@@ -1,6 +1,6 @@
 ---
 name: zustand-store
-description: "Shared client-side state with Zustand v5 — decides whether a store is the right tool (vs TanStack Query, URL params, TanStack Form, useState, Context) and how to write one: typed create<T>()(), selectors with useShallow, grouped actions, reset on logout, persist with version/migrate and Zod validation, per-request stores on Next.js, Immer for nested updates, tests. Use this whenever the user mentions zustand, a store, global or shared state, state shared between distant components, a cart, selected rows, wizard steps, sidebar open/closed, prop drilling, or asks where some client state should live — even if they never say 'Zustand'. Read BEFORE adding any store and before putting API data into client state."
+description: "Shared client-side state with Zustand v5 — decides whether a store is the right tool (vs TanStack Query, URL params, TanStack Form, useState, Context) and how to write one: typed create<T>()(), selectors with useShallow, grouped actions, reset on logout, persist with version/migrate and Zod validation, per-request stores on Next.js and TanStack Start, Immer for nested updates, tests. Use this whenever the user mentions zustand, a store, global or shared state, state shared between distant components, a cart, selected rows, wizard steps, sidebar open/closed, prop drilling, or asks where some client state should live — even if they never say 'Zustand'. Read BEFORE adding any store and before putting API data into client state."
 ---
 
 # Client State with Zustand
@@ -19,7 +19,7 @@ Rules tagged **(docs)** come from Zustand's official documentation. Rules tagged
 - **Create with the double call `create<State>()(…)`** — the extra parentheses are what let TypeScript infer middleware types (docs).
 - **Export hooks, not the store object (team).** Components get `useCartItems()`, `useCartActions()`. This keeps selectors in one place and stops components reaching into the whole store.
 - **Group actions under one `actions` key (team).** The `actions` object never changes identity, so `useCartActions()` never causes a rerender, and `partialize` for persist stays a one-liner.
-- **Never define a store as a module-level global on Next.js** — a server handles many requests at once and a global store would be shared between users (docs). See `references/nextjs.md`.
+- **Never define a store as a module-level global on a server-rendered stack (Next.js, TanStack Start)** — a server handles many requests at once and a global store would be shared between users (docs). See `references/nextjs.md`, and `references/start.md` on Start.
 - **A persisted store has a `version` and validates what it reads back.** See `references/persist.md`.
 - **Reset every store on logout.** Otherwise the next user on the same browser inherits the previous user's state.
 
@@ -29,7 +29,7 @@ Ask in this order and stop at the first yes:
 
 | # | Question | Put it in |
 |---|---|---|
-| 1 | Does it come from the server? | `tanstack-query` (Vite, or Next + Query) / Server Components (Next native) |
+| 1 | Does it come from the server? | `tanstack-query` (Start or Vite with Query, or Next + Query) / route loaders and server functions (Start without Query) / Server Components (Next native) |
 | 2 | Should a shared link or a refresh keep it (page, filter, search text)? | URL — `react-tanstack-router` / `nextjs-nuqs` / `frontend-filter-pattern` |
 | 3 | Is it the value of a form being edited? | `tanstack-form` |
 | 4 | Does only one component (and its children via props) need it? | `useState` |
@@ -138,7 +138,7 @@ Do not split by default. A single 40-line store is easier to read than three sli
 | `useEffect(() => setItems(apiData))` copying a query into the store | Keep it in the query; store only the user's selection (e.g. selected ids) |
 | Mutating state in place (`s.items.push(x)`) without Immer | Return a new array, or use Immer (`references/nested-updates.md`) |
 | `set({ filter: { page: 2 } })` expecting a deep merge | `set` merges one level; spread the nested object or use Immer |
-| Global `create(...)` store in a Next.js App Router project | Per-request store via provider (`references/nextjs.md`) |
+| Global `create(...)` store in a Next.js App Router or TanStack Start project | Per-request store via provider (`references/nextjs.md`, `references/start.md`) |
 | Changing persisted fields without bumping `version` | Bump `version` and add `migrate` (`references/persist.md`) |
 | Forgetting to reset on logout | Reset every store and clear persisted storage |
 
@@ -153,6 +153,7 @@ Do not split by default. A single 40-line store is easier to read than three sli
 
 - `references/persist.md` — persisting to storage: `name`, `version`, `migrate`, `partialize`, Zod validation, hydration
 - `references/nextjs.md` — per-request stores and providers for the App Router; hydration mismatches
+- `references/start.md` — the same pattern on TanStack Start: where the provider goes, what changes from the Next.js notes
 - `references/nested-updates.md` — deep updates with spreads or Immer
 - `references/testing.md` — resetting stores between tests, testing components and stores
 
