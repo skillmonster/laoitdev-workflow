@@ -1,7 +1,7 @@
 ---
 name: frontend-i18n
 description: >-
-  Translation and i18n rules for this project's frontends: react-i18next on React + Vite, next-intl on Next.js App Router. Use it whenever writing any user-visible string, a form with validation messages, API or business error text, adding or renaming translation keys, or a sentence that holds a link, bold text or a number. Also when the user says "translate this", "don't hardcode this string", "why is my key showing instead of the text", or mentions Trans, t.rich, useTranslations, getTranslations, locale switching or plurals. Read it before typing an English string into a component: retrofitting translations means touching every file again.
+  Translation and i18n rules for this project's frontends: react-i18next on TanStack Start and on existing React SPAs (Vite), next-intl on Next.js App Router. Use it whenever writing any user-visible string, a form with validation messages, API or business error text, adding or renaming translation keys, or a sentence that holds a link, bold text or a number. Also when the user says "translate this", "don't hardcode this string", "why is my key showing instead of the text", or mentions Trans, t.rich, useTranslations, getTranslations, locale switching or plurals. Read it before typing an English string into a component: retrofitting translations means touching every file again.
 ---
 
 # Translation & i18n
@@ -18,7 +18,7 @@ Run **`frontend-standard`** detection if you don't already know the framework, t
 
 | Framework | Library | Read |
 |---|---|---|
-| React + Vite | `react-i18next` | **`references/react-i18next.md`** |
+| TanStack Start, React SPA (Vite) | `react-i18next` | **`references/react-i18next.md`** (on Start also its section 8, server rendering) |
 | Next.js (App Router) | `next-intl` | **`references/next-intl.md`** |
 
 Quick confirmation from `package.json`: `react-i18next` ⇒ the Vite path; `next-intl` ⇒ the Next.js path. They are not interchangeable and a project uses one, not both.
@@ -93,7 +93,7 @@ The call shape is identical in both frameworks; only where the translator comes 
 
 | | Getting the translator | Notes |
 |---|---|---|
-| React + Vite | `const { t } = useTranslation()` in the component | One source: the client |
+| TanStack Start, React SPA (Vite) | `const { t } = useTranslation()` in the component | One source: the client (on Start a server function that validates input has no translator; return field errors by code) |
 | Next.js | `useTranslations()` in a component, `await getTranslations()` in server code | A form validates on the client; the Server Action re-validates on the server and needs its own translator |
 
 On Next.js this matters more than it looks: the schema runs **twice** — once in the form for UX, once in the Server Action as the real security boundary. Both need messages, and the server one can't use a hook. See `references/next-intl.md` → "Server Actions and Zod", and `nextjs-server-actions` for how the action itself is wired.
@@ -125,7 +125,7 @@ Same idea, different spelling. The rule to carry: **one key per sentence, tags f
 
 Errors reach the user from two places and are translated differently:
 
-- **API/business errors** — the backend returns a status code and message. Translate by code, never by displaying the raw backend string. On Vite this is `useAPIErrorTranslator()` (see `react-standard` → `references/api-error-translator.md`); on Next.js the Server Action normalizes the error first (see `nextjs-server-actions`). Both end at `errors.*` keys.
+- **API/business errors** — the backend returns a status code and message. Translate by code, never by displaying the raw backend string. On Vite this is `useAPIErrorTranslator()` (see `react-standard` → `references/api-error-translator.md`); on Start the server function throws a typed error that carries the Go API's `code` and the component translates by that code; on Next.js the Server Action normalizes the error first (see `nextjs-server-actions`). Both end at `errors.*` keys.
 - **Module-specific operation errors** — a flat map under `common.errors.<CODE>` looked up by code with a fallback:
 
 ```ts
@@ -151,7 +151,7 @@ When the backend adds a code, register it in both locale files at the same time.
 
 | File | Read it when |
 |---|---|
-| `references/react-i18next.md` | The project is React + Vite: `useTranslation`, the `<Trans>` component in depth, interpolation and plural syntax, config, language switching |
+| `references/react-i18next.md` | The project is TanStack Start or a React SPA on Vite: `useTranslation`, the `<Trans>` component in depth, interpolation and plural syntax, config, language switching |
 | `references/next-intl.md` | The project is Next.js: App Router setup, Server vs Client Components, `getTranslations` in Server Actions and metadata, ICU syntax, `t.rich`, TypeScript-typed keys, locale switching |
 
 Related skills: **`frontend-standard`** (which framework), **`tanstack-form`** (where the schema factory is consumed), **`nextjs-server-actions`** (server-side validation messages), **`react-standard`** / **`nextjs-standard`** (where i18n is bootstrapped).

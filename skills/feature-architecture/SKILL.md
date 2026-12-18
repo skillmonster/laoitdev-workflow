@@ -1,17 +1,21 @@
 ---
 name: feature-architecture
-description: "Feature folder structure and architecture for React + TypeScript admin apps. Use this FIRST when creating any new feature, module, domain, or section — before writing a single file. Also use when asked 'how do I organize X', 'where does this file go', 'how does a feature connect to routes', 'what files do I need', 'scaffold a feature', or 'add a new module'. Covers the canonical folder layout (components, hooks, services, types, schemas, constants), what goes where, build order, how all layers connect, index export conventions, and which specialist skills to read for each layer."
+description: "Feature folder structure and architecture for React + TypeScript admin apps (TanStack Start, Vite SPA, Next.js). Use this FIRST when creating any new feature, module, domain, or section — before writing a single file. Also use when asked 'how do I organize X', 'where does this file go', 'how does a feature connect to routes', 'what files do I need', 'scaffold a feature', or 'add a new module'. Covers the canonical folder layout (components, hooks, server, types, schemas, constants), what goes where, build order, how all layers connect, index export conventions, and which specialist skills to read for each layer."
 ---
 
 # Feature Architecture — Coordination Hub
 
-Read this skill first when creating any new feature. It defines the canonical structure, build order, and which specialist skill to read for each layer.
+- **TanStack Start:** read this file.
+- **React SPA (Vite, existing projects):** read this file AND `references/react-spa-vite.md` before writing code.
+- **Next.js:** follow the Next.js notes in this file; the Next.js service object (`ky`) is described in `references/react-spa-vite.md`.
+
+Read this skill first when creating any new feature: canonical structure, build order, and the specialist skill for each layer.
 
 ## Prerequisite
 
-First run **`frontend-standard`** stack detection to learn which **framework** skill (`react-standard` for Vite, `nextjs-standard` for Next.js) and which **theme** skill (`frontend-theme-mui` or `frontend-theme-shadcn`) this project uses. Read the matched framework skill before implementing anything — it defines project-wide rules (naming, import paths, error handling) that every file must follow. UI-library rules (layout, styling, component defaults) live in the matched theme skill.
+First run **`frontend-standard`** stack detection to learn which **framework** skill (`start-standard`, `nextjs-standard`, `react-standard` for a Vite SPA) and which **theme** skill (`frontend-theme-mui` or `frontend-theme-shadcn`) this project uses. Read the matched framework skill before implementing anything: it defines project-wide rules (naming, import paths, error handling). UI-library rules (layout, styling, component defaults) live in the matched theme skill.
 
-> This folder structure and build order are **framework- and UI-neutral** — they apply identically to Vite/Next.js and MUI/shadcn. Only the concrete component tags and route files differ, and those resolve through the matched theme/framework skill.
+> This folder structure and build order are **framework- and UI-neutral** — they apply identically to Start/Vite/Next.js and MUI/shadcn. Only the concrete component tags and route files differ, and those resolve through the matched theme/framework skill.
 
 ---
 
@@ -22,12 +26,12 @@ When implementing a specific layer, read the corresponding skill. Do not guess t
 | Layer | What you're doing | Skill to read |
 |---|---|---|
 | Types & constants | Interfaces, endpoints, query keys | (this file) |
-| Service | API calls — Axios (Vite) / `ky` (Next.js) | (this file) — Next.js specifics in `nextjs-server-actions` → `references/action-client.md` |
-| Hooks / data layer (reads) | Vite & Next+TanStack Query: useQuery wrappers → `tanstack-query`. Next.js native: Server Components `await` the service → `nextjs-standard` | see note |
-| Actions / data layer (writes) | Vite: `useMutation` → `tanstack-query`. Next.js: Server Actions with next-safe-action + Zod → `nextjs-server-actions` | see note |
+| Server functions / service | Start: `createServerFn`; else API calls | `start-server-functions`; Vite: `references/react-spa-vite.md`; Next.js: `nextjs-server-actions` → `references/action-client.md` |
+| Hooks / data layer (reads) | useQuery wrappers → `tanstack-query` (Start without Query: loaders); Next.js native: `nextjs-standard` | see note |
+| Actions / data layer (writes) | Start: `start-server-functions`. Vite: `useMutation` → `tanstack-query`. Next.js: `nextjs-server-actions` | see note |
 | Search schema | URL param validation (Zod + fallback) | `react-tanstack-router` |
 | Form schema | Form validation (Zod factory + t) | `frontend-i18n` |
-| Route files | route + params/search validation | `react-tanstack-router` (Vite) / `nextjs-standard` (Next.js App Router) |
+| Route files | route + params/search validation | `react-tanstack-router` (Start, Vite) / `nextjs-standard` (Next.js App Router) |
 | Form component | useAppForm, fields, submit | `tanstack-form` |
 | Filter component | filter accordion + URL wiring | `frontend-filter-pattern` |
 | Shared client state | a store several components share (not server data, not in the URL) | `zustand-store` |
@@ -40,7 +44,8 @@ When implementing a specific layer, read the corresponding skill. Do not guess t
 
 - **Route files NEVER go inside `features/`** — they live exclusively in `src/routes/`.
 - **Nothing in `core/` may import from `features/`** (a type a feature and `core/` share lives in `core/`); route files may import from both.
-- Feature folders contain only: `components/`, `hooks/`, `services/`, `schemas/`, `types/`, `constants/`, `utils/`, `index.ts` — plus `stores/` only when the feature owns shared client state (see `zustand-store`), and `actions/` on Next.js projects (Server Actions; see `nextjs-server-actions`).
+- Feature folders contain only: `components/`, `hooks/`, `server/` (Start) or `services/`, `schemas/`, `types/`, `constants/`, `utils/`, `index.ts` — plus `stores/` only for shared client state (`zustand-store`) and `actions/` on Next.js projects (Server Actions; see `nextjs-server-actions`).
+- **Start:** data layer = `server/<feature>.functions.ts` (`createServerFn`) + `<feature>.server.ts` (server-only helpers), called by loaders, hooks (`queryFn`) or `useServerFn`.
 - Nothing in `features/` may import from `src/routes/`.
 - Search schemas live in `features/[feature]/schemas/` — never inlined in route files.
 - A barrel (`index.ts`) exists only once a file outside its folder imports from it; until then, import the file directly. A barrel nothing imports is unused code: the lean review deletes it, and a dry run built two barrels that were deleted the same day.
@@ -53,7 +58,7 @@ When implementing a specific layer, read the corresponding skill. Do not guess t
 ```
 src/
 ├── assets/          # Static assets, locale JSON files
-├── core/            # App-level infrastructure (HTTP client — Axios on Vite, ky on Next.js — queryClient, router, i18n, contexts)
+├── core/            # App-level infrastructure (server API client, i18n, theme, providers; Vite HTTP client: references/react-spa-vite.md)
 ├── features/        # Business logic, UI components, hooks, services — one folder per domain
 ├── routes/          # ALL route files — file-based routing only, never inside features/
 └── shared/          # Cross-feature shared components, hooks, types, utils
@@ -102,9 +107,9 @@ features/
     │   └── index.ts                   # Re-exports hooks (only once imported from outside)
     ├── schemas/
     │   └── your-feature.schema.ts     # Zod schemas (search + form) — imported by route files
-    ├── services/
-    │   ├── your-feature.service.ts    # Axios (Vite) / ky (Next.js) service object
-    │   └── index.ts
+    ├── server/                        # Start (Vite/Next.js: services/)
+    │   ├── your-feature.functions.ts  # createServerFn wrappers
+    │   └── your-feature.server.ts     # server-only helpers
     ├── stores/                        # Zustand store (optional) — see zustand-store
     │   └── your-feature.store.ts
     ├── types/
@@ -122,7 +127,7 @@ Build files in this dependency order — each layer depends on the ones above it
 
 1. **`types/index.ts`** — interfaces first; everything else imports from here
 2. **`constants/your-feature.constants.ts`** — endpoints + query key factory
-3. **`services/your-feature.service.ts`** — imports types + constants
+3. **`server/your-feature.functions.ts`** (+ `.server.ts`) — imports types + constants → read **`start-server-functions`** *(Vite/Next.js: `services/`)*
 4. **`hooks/`** — imports service + constants → read **`tanstack-query`**
    *(Next.js: `actions/` instead of mutation hooks — imports service + schema → read **`nextjs-server-actions`**)*
 5. **`schemas/your-feature.schema.ts`** — search schema + form schema factory → read **`react-tanstack-router`** (search) and **`frontend-i18n`** (form factory)
@@ -141,9 +146,9 @@ Route file  (src/routes/_layout/section/your-feature/index.tsx)
 List component  (components/YourFeatureList.tsx)
    ↓  passes params to query hook
 useYourFeatures(params)
-   ↓  queryFn calls service with signal
-yourFeatureService.getAll(params, signal)
-   ↓  axiosInstance.get(...) on Vite / serverKy.get(...).json() on Next.js
+   ↓  queryFn calls the server function (a loader can call it too)
+getYourFeatures({ data: params })       # server/your-feature.functions.ts
+   ↓  handler → apiFor → transport (core/api) → Go API
 API response
 ```
 
@@ -175,14 +180,9 @@ export interface YourFeatureFilterParams {
 ```
 
 ### `constants/your-feature.constants.ts`
-Three things: API endpoint strings, TanStack Query key factory, and option arrays.
+Three things: API endpoint strings, TanStack Query key factory, and option arrays. Endpoint block (Vite/Next.js): `references/react-spa-vite.md`; on Start the paths live in `server/`.
 
 ```ts
-export const YOUR_FEATURE_ENDPOINTS = {
-  BASE: '/v1/admin/your-features',
-  DETAIL: (id: number) => `/v1/admin/your-features/${id}`,
-} as const
-
 export const YOUR_FEATURE_QUERY_KEYS = {
   all: ['your-features'] as const,
   lists: () => [...YOUR_FEATURE_QUERY_KEYS.all, 'list'] as const,
@@ -197,27 +197,8 @@ export const STATUS_OPTIONS = [
 ] as const
 ```
 
-### `services/your-feature.service.ts`
-Object with async methods. Each takes an optional `signal?: AbortSignal` for cancellation.
-
-> Shown below is the **Vite/Axios** shape. On Next.js the service uses `ky` instead (`serverKy`/`browserKy`, `searchParams` instead of `params`, `.json<T>()` instead of `.data`) — see `nextjs-server-actions` → `references/action-client.md`.
-
-```ts
-import { axiosInstance } from '@/core/api'
-
-export const yourFeatureService = {
-  async getAll(params?: YourFeatureFilterParams, signal?: AbortSignal) {
-    const { data } = await axiosInstance.get<YourFeaturesResponse>(
-      YOUR_FEATURE_ENDPOINTS.BASE, { params, signal }
-    )
-    return data
-  },
-  async getById(id: number, signal?: AbortSignal) {
-    const { data } = await axiosInstance.get(YOUR_FEATURE_ENDPOINTS.DETAIL(id), { signal })
-    return data
-  },
-}
-```
+### `server/your-feature.functions.ts` (Start)
+`createServerFn` wrappers (`.middleware`, `.validator`), called as `getYourFeatures({ data: params })`: `start-server-functions`. Axios/`ky` service objects (Vite, Next.js): `references/react-spa-vite.md`.
 
 ### `hooks/` — one file per operation
 
@@ -327,7 +308,7 @@ Use this to verify nothing is missing when building a complete feature:
 **Feature folder**
 - [ ] `types/index.ts` — resource interface, response type, filter params, create/update request types
 - [ ] `constants/your-feature.constants.ts` — endpoints, query keys, option arrays
-- [ ] `services/your-feature.service.ts` — getAll, getById, create, update, delete
+- [ ] `server/your-feature.functions.ts` (Start) or `services/your-feature.service.ts` (Vite, Next.js) — getAll, getById, create, update, delete
 - [ ] `hooks/` — useYourFeatures, useYourFeature, useCreateYourFeature, useUpdateYourFeature, useDeleteYourFeature
 - [ ] `stores/your-feature.store.ts` — only if several components share client state that is not server data and not in the URL
 - [ ] `schemas/your-feature.schema.ts` — search schema + form schema factory

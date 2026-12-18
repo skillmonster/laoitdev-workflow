@@ -50,7 +50,7 @@ Never `bun add` a shadcn "component package" — there isn't one. Always `bunx s
 | Core components (Button, Input, Select, Card, Dialog…) | `references/components.md` |
 | `cn()` helper, `class-variance-authority` variants | `references/styling.md` |
 | CSS-variable tokens, adding/overriding theme colors | `references/tokens.md` |
-| Dark mode with `next-themes` | `references/dark-mode.md` |
+| Dark mode: `next-themes` (Next.js), a small provider (Vite SPA), a script in `<head>` (TanStack Start) | `references/dark-mode.md` |
 | Motion: overlays, transitions, reduced motion, `motion` package | `references/motion.md` |
 | Effects: shadow, blur, gradient, transparency, radius | `references/effects.md` |
 | `App*` TanStack Form field components | `references/form-composition.md` |
@@ -94,7 +94,7 @@ Light and dark values both live in `globals.css` (`:root` and `.dark`). Edit the
 
 ## Dark / Light Mode
 
-Class-based via **`next-themes`** (Next.js) or a small provider (Vite). The `.dark` class on `<html>` flips every CSS-variable token at once.
+Class-based via **`next-themes`** (Next.js), a small provider (Vite SPA), or a script in `<head>` plus a hydration-safe provider (TanStack Start). The `.dark` class on `<html>` flips every CSS-variable token at once.
 
 ```tsx
 'use client'

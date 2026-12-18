@@ -1,9 +1,13 @@
 ---
 name: frontend-filter-pattern
-description: "How to build a filterable, paginated list feature. Use this whenever creating any list page with filters, pagination, or search — it covers all four layers working together: search schema (router), filter component (local state + URL), query hook (reads URL params, fetches API), and table (MaterialReactTable with PaginationMeta). Also use when asked 'how do filters connect to the table', 'how do search params work with queries', or 'how to wire up pagination with filters'."
+description: "How to build a filterable, paginated list feature on TanStack Start (and the existing Vite SPA). Use this whenever creating any list page with filters, pagination, or search — it covers all four layers working together: search schema (router), filter component (local state + URL), query hook (reads URL params, calls a server function), and table (MaterialReactTable with PaginationMeta). Also use when asked 'how do filters connect to the table', 'how do search params work with queries', or 'how to wire up pagination with filters'."
 ---
 
 # Filter + Pagination Pattern
+
+- **TanStack Start:** read this file.
+- **React SPA (Vite, existing projects):** read this file AND `references/react-spa-vite.md` before writing code.
+- **Next.js:** follow the existing Next.js notes in this file (URL state there is `nextjs-nuqs`).
 
 A filterable list involves four layers that must all work together. Always implement all four — a partial implementation breaks URL sharing, browser back/forward, and page reset on filter change.
 
@@ -142,7 +146,7 @@ export function FeatureFilter() {
 
 ## Layer 3 — Query Hook
 
-Reads params from the caller (page component) and fetches. Returns typed domain fields — never return the raw `useQuery` result. See `tanstack-query` for the full hook pattern.
+Layers 1, 2 and 4 (`validateSearch`, `useSearch`, `useNavigate`) are identical on Start and Vite; only the fetching here changes. The hook reads params from the caller (page component) and fetches. Returns typed domain fields — never return the raw `useQuery` result. See `tanstack-query` for the full hook pattern.
 
 ```ts
 // features/your-feature/hooks/useFeatures.ts
@@ -156,7 +160,7 @@ const EMPTY_PAGINATION: Pagination = { total: 0, page: 1, page_size: 20, totalPa
 export function useFeatures(params: FeatureQueryParams) {
   const { data, isLoading, error, isError } = useQuery({
     queryKey: YOUR_FEATURE_QUERY_KEYS.list(params),
-    queryFn: ({ signal }) => yourFeatureService.getAll(params, signal),
+    queryFn: () => getFeatures({ data: params }),   // server function, see below
   })
 
   return {
@@ -169,25 +173,26 @@ export function useFeatures(params: FeatureQueryParams) {
 }
 ```
 
-The service strips undefined filter fields before sending to the API — do not pass empty strings:
+The server function strips undefined filter fields before calling the Go API — do not pass empty strings. Authorization, `.validator()` and cache headers follow `start-server-functions`:
 
 ```ts
-// features/your-feature/services/your-feature.service.ts
-export const yourFeatureService = {
-  getAll: async (params: FeatureQueryParams, signal?: AbortSignal) => {
-    const { data } = await axiosInstance.get<PaginatedResponse<Feature>>('/your-feature', {
-      params: {
-        page:      params.page,
-        page_size: params.page_size,
-        ...(params.search && { search: params.search }),
-        ...(params.status && { status: params.status }),
-      },
-      signal,
-    })
-    return data
-  },
-}
+// features/your-feature/server/your-feature.functions.ts
+export const getFeatures = createServerFn({ method: 'GET' })
+  .validator(featureQuerySchema)   // Zod object with the FeatureQueryParams shape
+  .handler(async ({ data, context }) => {
+    setResponseHeader('Cache-Control', 'private, no-store')
+    const qs = new URLSearchParams({ page: String(data.page), page_size: String(data.page_size) })
+    if (data.search) qs.set('search', data.search)
+    if (data.status) qs.set('status', data.status)
+    try {
+      return await apiFor(context.requestId).get<PaginatedResponse<Feature>>(`your-feature?${qs}`)   // bound to the token and request id
+    } catch (e) {
+      return failApi(e)
+    }
+  })
 ```
+
+Axios service version (Vite SPA): `references/react-spa-vite.md`.
 
 ---
 
@@ -245,7 +250,7 @@ function FeaturePage() {
 | Always reset `page: 1` when changing `page_size` | Same reason |
 | Filter fields are `optional` — `undefined` when not set | Empty string `''` sent to the API breaks server-side filtering |
 | Use `search \|\| undefined` (not `search \|\| ''`) in navigate | Converts empty local state back to `undefined` in URL |
-| Service conditionally spreads filter params | Ensures undefined filters don't appear as `search=&status=` in API requests |
+| Server function (Axios service on Vite) conditionally adds filter params | Ensures undefined filters don't appear as `search=&status=` in API requests |
 | Local state in filter component, URL on submit | UI feels responsive; URL stays as source of truth |
 | `page_size` is preserved on filter reset | User's preferred page size should survive a reset |
 | Pass `searchParams` from page to hook, not read URL in hook | Hooks stay testable and reusable across routes |

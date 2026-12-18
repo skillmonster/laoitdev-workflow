@@ -41,9 +41,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-## Vite — minimal provider
+## Vite (client-only SPA) — minimal provider
 
-No `next-themes`; toggle the class yourself and persist to `localStorage`:
+No `next-themes`; toggle the class yourself and persist to `localStorage`. **This provider is for a client-only SPA.** It reads `localStorage` while rendering, so on a server-rendered stack (TanStack Start) the server render fails; use the Start section below.
 
 ```tsx
 'use no memo'
@@ -66,6 +66,42 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 }
 export const useThemeMode = () => useContext(ThemeContext)
 ```
+
+## TanStack Start — script in `<head>`, provider that matches on first render
+
+Checked on a production build of `@tanstack/react-start` 1.170.1 with plain CSS dark rules (not with shadcn components or Tailwind). The Vite provider above, mounted on Start, made the server render throw: the response was HTTP 200 with an empty shell and the page appeared only after the browser ran JavaScript. This pattern worked: with `theme=dark` stored, a reload gave `class="dark"`, the dark background, the right label and an empty console.
+
+```tsx
+// theme/provider.tsx
+export const themeInitScript = `(function(){try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}})()`
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [mode, setMode] = React.useState<'light' | 'dark' | null>(null)   // same on the server and the first client render
+  React.useEffect(() => {
+    setMode(document.documentElement.classList.contains('dark') ? 'dark' : 'light')
+  }, [])
+  React.useEffect(() => {
+    if (mode === null) return
+    document.documentElement.classList.toggle('dark', mode === 'dark')
+    localStorage.setItem('theme', mode)
+  }, [mode])
+  // provide { mode, toggle } through context as in the Vite section
+}
+```
+
+```tsx
+// routes/__root.tsx, inside RootDocument
+<html lang="en" suppressHydrationWarning>
+  <head>
+    <HeadContent />
+    <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+  </head>
+```
+
+- The script is blocking, so the class is set before the first paint: no flash.
+- `suppressHydrationWarning` on `<html>` is the only place it is allowed here, because the script changes the class before React hydrates.
+- Draw the toggle's icon or label with the `dark:` variant or CSS (`html.dark .when-dark`), not from `mode`, so the markup is identical on the server and in the browser (the Sun/Moon button below already does this).
+- `next-themes` is not used on Start and was not tried there.
 
 ## Toggle button
 
