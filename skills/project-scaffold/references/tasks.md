@@ -1,6 +1,6 @@
 # Scaffold task blocks
 
-Read this at step 3 of `project-scaffold`. Copy the blocks of the empty roles into `plan-scaffold.md`, then fill every `<...>`: absolute skill paths from the lookup, the repo path from `repos:`, the Fiber reference of Q1, the `backend-auth` reference of Q3, the theme skill of Q5 and its references. Frontend: copy only the section of Q9, "Frontend role (React + Vite)" or "Frontend role (Next.js)"; never mix them. The fields are those of `plan-be` (backend) and `plan-fe` (frontend) task blocks; keep them all so `review-standards plan` and the agents read them as usual. `inputs:` is `00-brief.md` for every task.
+Read this at step 3 of `project-scaffold`. Copy the blocks of the empty roles into `plan-scaffold.md`, then fill every `<...>`: absolute skill paths from the lookup, the repo path from `repos:`, the Fiber reference of Q1, the `backend-auth` reference of Q3, the theme skill of Q5 and its references. Frontend: copy only the section of Q9, "Frontend role (TanStack Start)" or "Frontend role (Next.js)"; never mix them. The fields are those of `plan-be` (backend) and `plan-fe` (frontend) task blocks; keep them all so `review-standards plan` and the agents read them as usual. `inputs:` is `00-brief.md` for every task.
 
 Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for its real request). Only BE-1 and FE-1 may run in parallel.
 
@@ -38,71 +38,73 @@ Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for its real request). Onl
   done-when: verify passes with those tests; curl GET /api/v1/auth/profile without a token -> 401 {message, code}; the login limiter answers 429 on the 11th attempt in a minute (a test); the Standards check items of backend-auth section 7 pass; with a seeded user login -> 200 with session.token, else "not checked: no user"
 ```
 
-## Frontend role (React + Vite)
+## Frontend role (TanStack Start)
+
+Start is a BFF like Next.js: no axios, no browser HTTP client, no token in `localStorage`. The token lives in an httpOnly cookie set by the login server function; the browser never calls the Go API, so there is no dev proxy and no `VITE_API_BASE_URL`. TanStack Query is installed only when Q10 is on. The rules and the checked code are in `start-standard` and `start-server-functions`; the scaffold command and the generated files were checked on `@tanstack/react-start` 1.170.1. FE-2 and FE-4 add middleware and authentication, so they carry `review: yes` (`review-standards plan` check 2b) and list `start-server-functions`.
 
 ```markdown
 - task: FE-1. Scaffold and tooling
   agent: frontend
-  skills: <frontend-standard>, <react-standard>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>
-  references: none
-  files: <repo>/package.json, <repo>/bun.lock, <repo>/vite.config.ts, <repo>/tsconfig.json, <repo>/tsconfig.app.json, <repo>/tsconfig.node.json, <repo>/eslint.config.js, <repo>/index.html, <repo>/src/main.tsx, <repo>/src/App.tsx, <repo>/src/vite-env.d.ts
-  touch: package.json: scripts dev, build, typecheck, lint, test; dependencies the listed skills name; devDependencies: +vitest, +jsdom, +@testing-library/react (approved with this plan; agents add no other dependency); others: whole file from bun create vite
+  skills: <frontend-standard>, <start-standard>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>
+  references: <start-standard/references/setup.md>
+  files: <repo>/package.json, <repo>/bun.lock, <repo>/vite.config.ts, <repo>/tsconfig.json, <repo>/eslint.config.js, <repo>/vitest.config.ts, <repo>/src/router.tsx, <repo>/src/routes/__root.tsx, <repo>/src/routes/index.tsx, <repo>/src/styles.css (every other file the starter generates, such as tsr.config.json, prettier.config.js and .gitignore, is used as given)
+  touch: package.json: scripts typecheck (tsc --noEmit) and test (vitest run --passWithNoTests) added to the starter's dev, build, lint; dependencies the listed skills name (zod, i18next, react-i18next, pino, @tanstack/react-form, the UI library of Q5; with Q10 on also @tanstack/react-query and @tanstack/react-router-ssr-query); devDependencies: +vitest, +jsdom, +@testing-library/react (approved with this plan; agents add no other dependency); every other file: whole file from `bunx @tanstack/cli@latest create <name> --framework React --build-tool vite --blank --no-install --no-git --no-intent --package-manager bun --toolchain eslint --non-interactive --target-dir <repo>` then `bun install` (the CLI sends anonymous telemetry unless TANSTACK_CLI_TELEMETRY_DISABLED=1); vitest.config.ts: jsdom, @vitejs/plugin-react, resolve.tsconfigPaths
   read-also: none
-  reuse: use the Vite starter as given; none other
+  reuse: use the Start starter as given; none other
   inputs: 00-brief.md
   tests: none: scaffold; vitest runs with passWithNoTests
   review: no
-  done-when: bun run typecheck && bun run lint && bun run test pass from <repo>; bun audit run (a finding is an Open questions line, never an upgrade); no screen, so no Visual check
+  done-when: bun run typecheck && bun run lint && bun run test && bun run build pass from <repo> (routeTree.gen.ts appears after the first build and is not edited); bun audit run (a finding is an Open questions line, never an upgrade); no screen of its own, so no Visual check
 ```
 
 ```markdown
-- task: FE-2. Core: HTTP client, query client, router, root route, auth guard, theme, i18n, design-system README
+- task: FE-2. Core: request middleware, server API client, session middleware, logging, i18n, theme, root route, design-system README
   agent: frontend
-  skills: <frontend-standard>, <react-standard>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>, <frontend-i18n>
-  references: <react-standard/references/core-infrastructure.md>, <react-standard/references/storage-store.md>, <theme skill setup reference>, <plugin-root>/skills/project-scaffold/references/ui-style.md
-  files: <repo>/src/core/api/axios.config.ts, <repo>/src/core/api/query-client.config.ts, <repo>/src/core/api/index.ts, <repo>/src/core/router/router.config.tsx, <repo>/src/core/router/router.context.ts, <repo>/src/core/auth/session-storage.ts, <repo>/src/core/auth/auth-guard.ts, <repo>/src/routes/__root.tsx, <repo>/src/core/theme/theme.ts, <repo>/src/core/i18n/i18n.config.ts, <repo>/src/core/i18n/locales/<lang>.json (one per language of Q6), <workspace>/docs/design-system/README.md
-  touch: axios: Bearer from session storage, 401 clears the session and redirects to /login; i18n: languages of Q6; theme: built from the UI style line (palette tone, radius, elevation, density, dark mode toggle only when yes, motion level) as the row of ui-style.md says; design-system README: the rules of ui-style.md section 3, about 30 lines, no component code
+  skills: <frontend-standard>, <start-standard>, <start-server-functions>, <react-tanstack-router>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>, <frontend-i18n>, <structured-logging> (with Q10 on also <tanstack-query>)
+  references: <start-standard/references/setup.md>, <start-standard/references/logging.md>, <start-standard/references/rendering.md>, <start-server-functions/references/auth-bff.md>, <start-server-functions/references/auth-<bearer | refresh | cookie-forward>.md>, <frontend-i18n/references/react-i18next.md>, <theme skill setup reference: MUI references/start.md; shadcn references/dark-mode.md, the Start section>, <plugin-root>/skills/project-scaffold/references/ui-style.md
+  files: <repo>/src/start.ts, <repo>/src/lib/logger.ts, <repo>/src/core/api/server-api.ts, <repo>/src/core/api/transport.server.ts, <repo>/src/core/api/transports/types.ts, <repo>/src/core/api/transports/<bearer | refresh | cookie-forward>.server.ts (only the file of the `auth transport:` line), <repo>/src/core/server/global-auth.ts, <repo>/src/core/server/api-for.server.ts, <repo>/src/core/server/api-errors.ts, <repo>/src/core/auth/permissions.ts, <repo>/src/core/server/lang.functions.ts, <repo>/src/core/i18n/provider.tsx, <repo>/src/core/i18n/resources.ts, <repo>/src/core/i18n/locales/<lang>.json (one per language of Q6), <repo>/src/core/theme/<theme.ts (MUI) | provider.tsx (shadcn)>, <repo>/src/router.tsx, <repo>/src/routes/__root.tsx, <repo>/src/styles.css, <workspace>/docs/design-system/README.md
+  touch: start.ts: functionMiddleware = [globalAuth] and requestMiddleware = createCsrfMiddleware (filter: serverFn) first, then the request logger of logging.md (x-request-id reused or minted and echoed, one JSON line per page request, child logger in context, a skip list for /health and /favicon.ico); logger.ts: Pino with the structured-logging field names and redaction; server-api: `send` (API_BASE_URL read per call, the /api/v1 prefix once, x-request-id forwarded) and `parse` (a non-2xx becomes an error that carries the Go API code and never the raw body); transport files: the interface and the one transport of the `auth transport:` line, as in the matching `auth-<bearer | refresh | cookie-forward>.md`, selected by AUTH_TRANSPORT in .env.example (cookie-forward also GO_COOKIES); global-auth.ts: a function whose file is outside PUBLIC_DIRS (default src/features/auth/server/) and has no session (`transport().hasSession()`) throws Unauthorized (fail-closed, no `.middleware()` per function); api-for.server.ts: `apiFor(requestId)` calls `transport().request` in a `*.server.ts` file; permissions.ts: Me type, `can`, `requirePermission` (redirect to /forbidden), client-safe; api-errors.ts: `failApi(e, { onForbidden })` (401 -> delete the cookie and redirect to /login, 403 -> a page's data call redirects to /forbidden, otherwise a code; never a raw message); lang.functions: getLang reads the `lang` cookie; i18n: one i18next instance per request (rendering.md), resources bundled, languages of Q6; root route: shellComponent with html, HeadContent, Scripts and the theme script (shadcn) or InitColorSchemeScript (MUI), component with the i18n provider and Outlet; router.tsx: getRouter (with Q10 on, the QueryClient created inside it and setupRouterSsrQueryIntegration); theme: built from the UI style line (palette tone, radius, elevation, density, dark mode toggle only when yes, motion level) as the row of ui-style.md says; design-system README: the rules of ui-style.md section 3, about 30 lines, no component code; no browser HTTP client
   read-also: none
-  reuse: use axiosInstance and queryClient shape (core-infrastructure.md); use storageCache and STORAGE_KEYS (storage-store.md); none other
+  reuse: use the code shapes of start-standard references (setup.md start.ts, logging.md, rendering.md) and of auth-bff.md (transport, apiFor, failApi, globalAuth); none other
   inputs: 00-brief.md
-  tests: <repo>/src/core/auth/auth-guard.test.ts (no session -> /login; a 401 clears the session; a signed-in user on /login -> home)
-  review: no
-  done-when: verify and bun run test pass; bun run build passes (the root route now exists); routeTree.gen.ts is generated, not edited; docs/design-system/README.md states the UI style line and every rule of ui-style.md section 3
+  tests: <repo>/src/core/api/server-api.test.ts (Authorization and x-request-id forwarded; a 4xx or 5xx carries the Go code and not the body), <repo>/src/core/i18n/provider.test.tsx (the language given is rendered; two providers with different languages do not affect each other)
+  review: yes (CSRF and authentication middleware)
+  done-when: verify and bun run test pass; bun run build passes; the production build served the way `conventions:` records (start-standard references/deploy.md): GET / answers 200 with an x-request-id header, an inbound x-request-id is echoed, one JSON request line carries it, and no password, token or cookie value appears in any log line (grep); a request with `Cookie: lang=lo` renders the Lao text and with lang=en the English text; start.ts is read to confirm createCsrfMiddleware is registered before the logger; docs/design-system/README.md states the UI style line and every rule of ui-style.md section 3
 ```
 
 ```markdown
-- task: FE-3. Shared: providers, form building blocks, data table
+- task: FE-3. Shared: form building blocks, data table, dialog providers
   agent: frontend
-  skills: <frontend-standard>, <react-standard>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>, <tanstack-form>, <zod-schema>
+  skills: <frontend-standard>, <start-standard>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>, <tanstack-form>, <zod-schema>
   references: <tanstack-form/references/bootstrap.md>, <tanstack-form/references/form-composition.md>, <theme skill table setup reference>
-  files: <repo>/src/shared/components/form/<every App* field the bootstrap names>, <repo>/src/shared/components/form/index.ts, <repo>/src/shared/components/table/DataTable.tsx, <repo>/src/shared/components/table/TableSkeleton.tsx, <repo>/src/shared/components/EmptyState.tsx, <repo>/src/shared/providers/<snackbar, confirm dialog, query, theme, i18n>.tsx, <repo>/src/shared/providers/index.tsx
-  touch: form files: whole file from bootstrap.md and form-composition.md (every App* field, so feature tasks never add one); DataTable, TableSkeleton, EmptyState: new
-  read-also: <repo>/src/core/theme/theme.ts
+  files: <repo>/src/shared/components/form/<every App* field the bootstrap names>, <repo>/src/shared/components/form/index.ts, <repo>/src/shared/components/table/DataTable.tsx, <repo>/src/shared/components/table/TableSkeleton.tsx, <repo>/src/shared/components/EmptyState.tsx, <repo>/src/shared/providers/<snackbar, confirm dialog>.tsx, <repo>/src/routes/__root.tsx
+  touch: form files: whole file from bootstrap.md and form-composition.md (every App* field, so feature tasks never add one); DataTable, TableSkeleton, EmptyState: new; __root.tsx: the snackbar and confirm providers mounted in the root route component (FE-2 wrote the file); no query provider (the SSR integration of FE-2 supplies the client when Q10 is on)
+  read-also: <repo>/src/routes/__root.tsx, <repo>/src/core/theme/<theme.ts | provider.tsx>
   reuse: use useAppForm, withForm and the App* fields (tanstack-form bootstrap.md); use the DataTable wrapper of the theme skill; none other
   inputs: 00-brief.md
   tests: <repo>/src/shared/components/form/AppTextField.test.tsx (renders its label and shows an error)
   review: no
-  done-when: verify, bun run test and bun run build pass; every App* field of bootstrap.md exists
+  done-when: verify, bun run test and bun run build pass; every App* field of bootstrap.md exists; no component reads localStorage, window or the clock while rendering (grep)
 ```
 
 ```markdown
 - task: FE-4. Login screen, app shell and wiring
   agent: frontend
-  skills: <frontend-standard>, <react-standard>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>, <frontend-i18n>, <ui-audit>
-  references: <plugin-root>/skills/project-scaffold/references/ui-style.md, <workspace>/docs/design-system/README.md
-  files: <repo>/src/features/auth/api/auth.api.ts, <repo>/src/features/auth/hooks/useLogin.ts, <repo>/src/features/auth/components/LoginForm.tsx, <repo>/src/routes/login.tsx, <repo>/src/routes/_layout.tsx, <repo>/src/routes/_layout/index.tsx, <repo>/.env.example, <repo>/vite.config.ts
-  touch: LoginForm: POST /api/v1/auth/login, session stored, profile loaded; _layout: nav, sign-out, empty home; .env.example: VITE_API_BASE_URL with the /api/v1 prefix; vite.config.ts: dev proxy to the backend
-  read-also: <repo>/src/core/auth/session-storage.ts, <repo>/src/core/auth/auth-guard.ts, <repo>/src/shared/components/form/index.ts
-  reuse: use useAppForm and App* fields (FE-3); use axiosInstance (FE-2); none other
+  skills: <frontend-standard>, <start-standard>, <start-server-functions>, <react-tanstack-router>, <frontend-theme-mui | frontend-theme-shadcn>, <feature-architecture>, <frontend-i18n>, <tanstack-form>, <zod-schema>, <ui-audit> (with Q10 on also <tanstack-query>)
+  references: <start-server-functions/references/auth-bff.md>, <start-server-functions/references/auth-<bearer | refresh | cookie-forward>.md>, <start-server-functions/references/probes.md>, <plugin-root>/skills/project-scaffold/references/ui-style.md, <workspace>/docs/design-system/README.md
+  files: <repo>/src/features/auth/schemas/auth.schema.ts, <repo>/src/features/auth/server/auth.functions.ts, <repo>/src/features/auth/components/LoginForm.tsx, <repo>/src/routes/login.tsx, <repo>/src/routes/_layout.tsx, <repo>/src/routes/_layout/index.tsx, <repo>/src/routes/_layout/forbidden.tsx, <repo>/.env.example
+  touch: auth.functions: loginFn (POST, .validator, `transport().login`, which sets the httpOnly cookies of the transport; returns { ok } and never a token), logoutFn (POST, `transport().logout`), getMeFn (in the public auth folder; returns `{ me }` with roles and permissions from the Go API, never null; Cache-Control private no-store; GET auth/me); _layout: beforeLoad asks getMeFn, throws redirect to /login and returns `{ me }` in the route context; forbidden.tsx: a plain "No access" page (the redirect search param accepts only a path that starts with a single /), nav, sign-out, empty home; login route: validateSearch for redirect, no guard; LoginForm: useAppForm with the schema of auth.schema.ts, submit through useServerFn(loginFn) (inside useMutation when Q10 is on), fields disabled until hydrated, router.invalidate() after success, field errors from the 422, one message for a 401; .env.example: API_BASE_URL with the /api/v1 prefix (server-only, no VITE_ prefix), LOG_LEVEL, APP_ENV, AUTH_TRANSPORT (and GO_COOKIES for cookie-forward)
+  read-also: <repo>/src/start.ts, <repo>/src/core/api/server-api.ts, <repo>/src/core/server/global-auth.ts, <repo>/src/core/auth/permissions.ts, <repo>/src/shared/components/form/index.ts
+  reuse: use useAppForm and App* fields (FE-3); use `transport()`, `apiFor`, globalAuth and requirePermission (FE-2); none other
   inputs: 00-brief.md
-  tests: <repo>/src/features/auth/components/LoginForm.test.tsx (422 on empty fields shown; 401 message shown; success stores the session)
-  review: yes (login)
-  done-when: verify, bun run test and bun run build pass; Visual check of 04-fe-done.md for the login screen and shell, compared with the UI style line and docs/design-system/README.md (density, radius, one accent, dark mode present only when yes); one real request: when repos has a backend role, start it (go run ./cmd/api, stopped before the task ends) and call GET /api/v1/auth/profile through the dev proxy without a token -> 401 proves the path; with a seeded user, log in from the screen -> the shell shows the profile; otherwise "not checked: <reason>" in the done file; with Q7 (no backend role here) the request goes to the given base URL, or "not checked"
+  tests: <repo>/src/features/auth/components/LoginForm.test.tsx (empty fields shown as errors; the 401 message shown; success calls router.invalidate), <repo>/src/features/auth/redirect.test.ts (a path starting with a single / is kept; //host, https://host and a missing value become /)
+  review: yes (login, session, CSRF)
+  done-when: verify, bun run test and bun run build pass; on the production build, served the way `conventions:` records, the probes P1 to P5 and P7 of start-server-functions references/probes.md are run and each result (command, status, first line of the body) is under Verification: a protected function without the cookie returns the Unauthorized error and no data, a forged cross-origin POST and a POST without Origin get 403, a same-origin login works, and GET of a protected page without the cookie answers 307 to /login with Cache-Control private, no-store; Visual check of 04-fe-done.md for the login screen and shell, compared with the UI style line and docs/design-system/README.md (density, radius, one accent, dark mode present only when yes); one real request: when repos has a backend role, start it (go run ./cmd/api, stopped before the task ends) and log in from the screen with a seeded user -> the shell shows the profile; otherwise "not checked: <reason>" in the done file; with Q7 (no backend role here) the request goes to the given base URL, or "not checked"
 ```
 
 ## Frontend role (Next.js)
 
-Next.js drops what Vite has: no axios, no router config, no `localStorage`, no TanStack Query (`nextjs-standard` Strategy A), and a Server Action for every mutation. The token lives in an httpOnly cookie set by the login action; the browser never calls the API, so there is no dev proxy and no `NEXT_PUBLIC_` variable. `proxy.ts` is the Next.js 16 name of `middleware.ts`: FE-2 uses the name of the installed major and records it under `Version gaps`.
+On Next.js: no axios, no router config, no `localStorage`, no TanStack Query (`nextjs-standard` Strategy A), and a Server Action for every mutation. The token lives in an httpOnly cookie set by the login action; the browser never calls the API, so there is no dev proxy and no `NEXT_PUBLIC_` variable. `proxy.ts` is the Next.js 16 name of `middleware.ts`: FE-2 uses the name of the installed major and records it under `Version gaps`.
 
 ```markdown
 - task: FE-1. Scaffold and tooling
