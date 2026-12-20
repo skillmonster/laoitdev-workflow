@@ -76,6 +76,10 @@ type CreateUserRequest struct {
 Validation tags are covered in **backend-error-validation**; the required/optional *shape* is what
 this skill fixes.
 
+**Repeat-safe endpoints.** Where running a request twice does harm (money, booking, approval, a create where a
+second row is wrong), the contract lists a required `Idempotency-Key` request header, with 400 when missing and
+422 when reused with another payload. Implementation: `backend-crud/references/idempotency.md`.
+
 ## Query, path and partial-update input
 
 The body is not the only input. Query strings and path ids are bound into a DTO and validated

@@ -85,7 +85,7 @@ Roles (only when permissions differ; write "unchecked against the contract" unde
 | Heuristic | Result | Screen and element |
 |---|---|---|
 | A1 ... A10 | pass / fail / n/a / open | <where> |
-<one line per applicable language (B) or domain (C) item of `ux-heuristics`>
+<one line per applicable language (B), domain (C) or stale-data and repeat-submit (C3) item of `ux-heuristics`>
 Result values are only `pass`, `fail`, `n/a` or `open: <question>`. `pass` only when the spec fully settles the item. An item that waits on a user decision (a TBD Lao text, a calendar or money format) is `open`, with the same question under Decisions for the user; never `pass` and never a made-up value such as `fail recorded`. `open` is only for an item whose answer the user must give (a text, format or rule nobody has decided); a judgment the spec can make itself is `pass` or `fail`. Rows of one topic agree: when a B row says its strings are TBD, no other B row calls the same strings `pass`.
 
 ## Prototype verdict

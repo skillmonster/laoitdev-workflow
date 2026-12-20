@@ -58,6 +58,10 @@ The duplicate check before insert is what turns a raw DB unique-constraint viola
 leak schema) into a clean **409**. Fetching the entity after insert gives the client the full record
 (with generated id and defaults) instead of echoing the request.
 
+**Repeated requests.** A create or action where running twice does harm (money, booking, approval) takes an
+`Idempotency-Key` header and runs once per key. A disabled button or a duplicate check does not do this. Read
+`references/idempotency.md` before writing it.
+
 ## Get by id (GET → 200)
 
 1. **Repository** — `GetByID(ctx, id) (*Entity, error)`: Squirrel `SELECT` with JOINs, scan, build
@@ -149,7 +153,7 @@ When create and batch-create (or several variants) build the same column map, ex
 - [ ] Context via `utils.GetUserID...`, not `c.Locals`
 - [ ] Route registered; transaction for multi-table writes
 
-**Create** — duplicate check before insert · 201 · fetch created entity
+**Create** — duplicate check before insert · 201 · fetch created entity · `Idempotency-Key` where a repeat does harm (`references/idempotency.md`)
 **Get** — `sql.ErrNoRows` → 404 · nested via intermediates
 **List** — COUNT & SELECT share filters/JOINs · empty = `[]` not error · pagination defaults/max
 **Update** — exists first (404) · duplicate check only if unique field changed · fetch updated · 200
@@ -167,4 +171,4 @@ lists if soft · 200/204
 ## Examples
 
 `references/user-create.md`, `user-get.md`, `user-list.md`, `user-update.md`, `user-delete.md` ·
-custom types: `references/custom-types-example.md` · dedup helpers: `references/refactoring-pattern.md`
+idempotency: `references/idempotency.md` · custom types: `references/custom-types-example.md` · dedup helpers: `references/refactoring-pattern.md`
