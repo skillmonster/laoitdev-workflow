@@ -9,8 +9,8 @@ description: >-
 Used by `designer` (write the spec) and `/review-standards handoff` (check the spec). Never code. `conventions:` in `AGENTS.md` override this skill. This skill judges the spec text; behavior that needs a running UI or real users goes under `Open questions` as "not checked".
 
 ## 0. Pick the layers
-1. Read `Domain:` in `AGENTS.md`: `government`, `business` or `mixed`. Apply A and B always, then C for that domain.
-2. No `Domain:` line: infer from `00-brief.md` (who uses it, which ministry or company). Still unclear: put the question under `Open questions`, apply A and B only. Never guess.
+1. Read `Domain:` in `AGENTS.md`: `government`, `business` or `mixed`. Apply A, B and C3 always, then C for that domain.
+2. No `Domain:` line: infer from `00-brief.md` (who uses it, which ministry or company). Still unclear: put the question under `Open questions`, apply A, B and C3 only. Never guess.
 3. `mixed`: name the domain per screen (for example back office = government, public portal = business).
 4. `Sector:` in `AGENTS.md` says what kind of business this is (for example ticketing, merchant platform). If this skill's folder has `references/sector-<sector in lowercase with hyphens>.md`, read it and apply its rules as well. If not, use the sector only to make labels and sample data realistic. Never invent sector rules; a missing `Sector:` is not a question.
 
@@ -44,7 +44,6 @@ Check in `01-design.md`:
 - Approval flows show current status, who acted, when, and the next step. Irreversible steps (approve, reject, submit) confirm with a summary; a receipt or reference number follows every submit.
 - Official output (print, PDF, document number, signature or stamp area) is designed as a screen, with the real font. Titles, ranks and honorifics get room, not truncation.
 - Accuracy over speed: prefer validation and confirmation to shortcuts.
-- Slow or unstable networks: entered data survives a failed request; progress is visible.
 
 **business**
 - Undo beats confirm for reversible actions; confirm only destructive ones.
@@ -57,13 +56,21 @@ Check in `01-design.md`:
   - One screen used both ways: say which role gets which treatment.
 - Roles and permissions, when the feature has different permissions: a table per screen `role | sees the screen | can act | data scope`. A control a role cannot use is hidden or disabled with the reason; the no-permission state says how to ask for access; approval screens show who the item is waiting for; empty states differ by data scope. Where `02-contract.md` states who may call an endpoint, the roles that see its action must match; where it does not, list the gap under `Open questions`.
 
+## C3. Stale data and repeat submits (every domain)
+Apply where a screen changes data, or where acting on an old value costs money, a seat or an approval. Elsewhere n/a.
+- **Stale data.** Where an old value can mislead (balance, price, stock, seats, approval status), the screen shows when it was last updated and how to reload; a cached value shown while offline or after a failed reload is marked as old.
+- **Re-check before acting.** Before pay, book or approve, the value is checked with the server again; if it changed, the screen shows the new value and asks to confirm again.
+- **Repeat submit.** While a submit runs, its control shows progress and cannot start a second one. For money, bookings, approvals or new records, the server must also treat a repeat as the same request (for example an idempotency key): a disabled button does not survive a reload or a restart. Where `02-contract.md` does not say so, list the gap under `Open questions`.
+- **Unknown result.** After a timeout or a lost connection, do not say it failed: say it is being checked, look up the same request, and give a reference number or a history entry. A retry reuses the same request.
+- **Slow or unstable networks.** Entered data survives a failed request; progress is visible.
+
 ## D. Output
 - Severity (Nielsen 0-4, team words): **Blocker** (4: user cannot finish or read), **Major** (3: friction across a flow), Minor (2), Nit (1). Same issue, same severity.
-- `designer`: add `## UX check` to `01-design.md`: the lines `Domain: <government|business|mixed>` and `Sector: <value or none>`, a `Usage:` line per screen (who, how often), the roles table when permissions differ, then a table `heuristic | pass, fail, n/a or open: <question> | screen and element` for A1-A10 (`open` is an item that waits on a user decision, with the same question under Decisions for the user; never `pass` for it), then one line per B or C item that applies. Fix every fail before reporting, except a recorded UX deviation (section E). Keep it short: the file stays under 150 lines.
-- Reviewer: report each violation as rule (A#, B, C or C2 item), file and section, severity, problem, fix. Blockers and majors only. Do not report what `conventions:` or an `Accepted: yes` deviation authorize, except a Blocker, which is always reported.
+- `designer`: add `## UX check` to `01-design.md`: the lines `Domain: <government|business|mixed>` and `Sector: <value or none>`, a `Usage:` line per screen (who, how often), the roles table when permissions differ, then a table `heuristic | pass, fail, n/a or open: <question> | screen and element` for A1-A10 (`open` is an item that waits on a user decision, with the same question under Decisions for the user; never `pass` for it), then one line per B, C, C2 or C3 item that applies. Fix every fail before reporting, except a recorded UX deviation (section E). Keep it short: the file stays under 150 lines.
+- Reviewer: report each violation as rule (A#, B, C, C2 or C3 item), file and section, severity, problem, fix. Blockers and majors only. Do not report what `conventions:` or an `Accepted: yes` deviation authorize, except a Blocker, which is always reported.
 - Handoff notes for developers when the spec relies on them: `lang="lo"` on Lao blocks, a font stack with the Lao face after the Latin one, long strings allowed to wrap, BE or CE formatting in one place.
 
 ## E. When rules conflict
 - Order, higher wins: the request and `00-brief.md`; `conventions:` in `AGENTS.md`; the project's design system and prototype; the project's installed components and library versions; this skill (Blocker and Major items); `ui-design` (visual defaults); `frontend-design` (look and feel).
-- The agent cannot ask the user, so it neither stops nor changes the project's pattern silently. Write the spec in the existing pattern and record under `Open questions`: `UX deviation: <rule A#, B, C or C2>, <where>, <why the existing pattern wins>, Accepted: no`. The user sets `Accepted: yes` when approving the handoff.
+- The agent cannot ask the user, so it neither stops nor changes the project's pattern silently. Write the spec in the existing pattern and record under `Open questions`: `UX deviation: <rule A#, B, C, C2 or C3>, <where>, <why the existing pattern wins>, Accepted: no`. The user sets `Accepted: yes` when approving the handoff.
 - Reviewer: skip an `Accepted: yes` deviation; report an `Accepted: no` one only when it is Major or Blocker; always report a Blocker (the user cannot read or finish), accepted or not.
