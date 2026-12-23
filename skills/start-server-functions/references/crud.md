@@ -39,11 +39,12 @@ export const Route = createFileRoute('/_layout/categories')({ loader: () => list
 
 async function run(fn: () => Promise<unknown>): Promise<boolean> {
   setError(null)
-  try { await fn(); await router.invalidate(); return true }   // reload the loader data
+  try { await fn(); await router.invalidate({ sync: true }); return true }   // sync: wait until the new loader data is there
   catch (e) { setError((e as Error).message); return false }   // a code such as category_exists: map it to a translated text
 }
 ```
 
+- Without `sync: true` the promise resolves before the list request ends, so "added" is announced over the old list.
 - `useServerFn(createCategory)` for each write; delete and edit buttons call `run(...)` too.
 - **Reset the form only when `run` returned `true`.** A form that clears itself after an error makes the user type it all again *(this was a bug in the first dry run)*. In `tanstack-form`: `if (await onSubmit(value)) form.reset()`.
 - Give the form `key={editing?.id ?? 'new'}` so switching between create and edit remounts it with the right initial values.

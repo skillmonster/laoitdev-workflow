@@ -13,7 +13,7 @@ team:
 A key is a role, `owner` is the person (or handle) who runs that role's plans, `approves` lists the handoff files that role must sign. Roles the project does not have are omitted. `AGENTS.md` is not shared by a hook: it is committed to the project repo like any file.
 
 ## 2. Approval
-- `status: approved` is set only when every role whose `approves` lists the file has signed. A role signs every file it lists, its own included (the design owner signs `01-design.md`). Each signature is the role key added to `approved-by: [backend, frontend]` in the file's frontmatter, written when that owner says so in chat. An agent never writes `approved-by`.
+- `status: approved` is set only when every role whose `approves` lists the file has signed. A role signs every file it lists, its own included (the design owner signs `01-design.md`, which covers its `01-design-<page>.md` files; a change to one of them sets `01-design.md` back to `draft`). Each signature is the role key added to `approved-by: [backend, frontend]` in the file's frontmatter, written when that owner says so in chat. An agent never writes `approved-by`.
 - `approved-by` is a record, not an access control: nothing stops another person editing it.
 - `03-be-done*.md` and `04-*-done*.md` become `done` by their own role's owner.
 

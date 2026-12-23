@@ -13,7 +13,7 @@ Read this skill first when creating any new feature: canonical structure, build 
 
 ## Prerequisite
 
-First run **`frontend-standard`** stack detection to learn which **framework** skill (`start-standard`, `nextjs-standard`, `react-standard` for a Vite SPA) and which **theme** skill (`frontend-theme-mui` or `frontend-theme-shadcn`) this project uses. Read the matched framework skill before implementing anything: it defines project-wide rules (naming, import paths, error handling). UI-library rules (layout, styling, component defaults) live in the matched theme skill.
+Unless the brief or plan already names the stack, first run **`frontend-standard`** detection to learn which **framework** skill (`start-standard`, `nextjs-standard`, `react-standard` for a Vite SPA) and which **theme** skill (`frontend-theme-mui` or `frontend-theme-shadcn`) this project uses. Read the matched framework skill before implementing anything: it defines project-wide rules (naming, import paths, error handling). UI-library rules (layout, styling, component defaults) live in the matched theme skill.
 
 > This folder structure and build order are **framework- and UI-neutral** — they apply identically to Start/Vite/Next.js and MUI/shadcn. Only the concrete component tags and route files differ, and those resolve through the matched theme/framework skill.
 
@@ -234,23 +234,8 @@ export type YourFeatureFormData = z.infer<ReturnType<typeof getYourFeatureSchema
 → See **`frontend-i18n`** for available `validation.*` keys and the factory pattern.
 → See **`react-tanstack-router`** for wiring the search schema into a route file.
 
-### `components/index.ts`
-Named re-exports only — keeps route file imports clean. Create it only when a file outside `components/` imports from it; a route file that needs one component imports the component file directly.
-
-```ts
-export { YourFeatureList } from './YourFeatureList'
-export { YourFeatureDetail } from './YourFeatureDetail'
-export { YourFeatureFilters } from './YourFeatureFilters'
-```
-
-### `index.ts` (feature root)
-Public API barrel — route files import from here or from specific sub-paths. Create it only when a route or another feature imports from the feature root.
-
-```ts
-export * from './components'
-export * from './hooks'
-export * from './types'
-```
+### Barrels (`components/index.ts`, `index.ts`)
+Named re-exports only (`export { YourFeatureList } from './YourFeatureList'`), under the barrel rule of Core Invariants: a route file that needs one component imports the component file directly.
 
 ---
 
@@ -274,56 +259,12 @@ Route files are thin — they only wire URL params/search to feature components.
 
 ---
 
-## Form Sections Pattern (for complex forms)
+## Form sections (large forms)
 
-Split large forms into section components under `YourFeatureFormSections/`. Each section receives a typed `form` prop via `withForm` — never `form: any`. Read **`tanstack-form`** for the `withForm` / `withFieldGroup` composition pattern.
-
-```tsx
-interface BasicInfoSectionProps {
-  form: YourFeatureFormApi
-}
-
-export function BasicInfoSection({ form }: BasicInfoSectionProps) {
-  return (
-    <FormSectionCard title="Basic Info">
-      <form.AppField name="name">
-        {(field) => <field.TextField label={t('feature.name')} />}
-      </form.AppField>
-    </FormSectionCard>
-  )
-}
-```
-
-Define `YourFeatureFormApi` in the schema file:
-```ts
-export interface YourFeatureFormApi extends AppFormApi<YourFeatureFormData> {}
-```
+Split a large form into sections under `components/YourFeatureFormSections/` with `withForm`, never `form: any`. Pattern, types and file locations: **`tanstack-form`** section 7.
 
 ---
 
-## Full CRUD Feature Checklist
+## Before you call a CRUD feature complete
 
-Use this to verify nothing is missing when building a complete feature:
-
-**Feature folder**
-- [ ] `types/index.ts` — resource interface, response type, filter params, create/update request types
-- [ ] `constants/your-feature.constants.ts` — endpoints, query keys, option arrays
-- [ ] `server/your-feature.functions.ts` (Start) or `services/your-feature.service.ts` (Vite, Next.js) — getAll, getById, create, update, delete
-- [ ] `hooks/` — useYourFeatures, useYourFeature, useCreateYourFeature, useUpdateYourFeature, useDeleteYourFeature
-- [ ] `stores/your-feature.store.ts` — only if several components share client state that is not server data and not in the URL
-- [ ] `schemas/your-feature.schema.ts` — search schema + form schema factory
-- [ ] `components/YourFeatureList.tsx` — table with pagination
-- [ ] `components/YourFeatureFilters.tsx` — filter accordion
-- [ ] `components/YourFeatureDetail.tsx` — detail view
-- [ ] `components/YourFeatureForm.tsx` — create/edit form
-- [ ] Barrel exports (`index.ts`, `components/index.ts`, `hooks/index.ts`, `services/index.ts`): only those a file outside the folder imports from
-
-**Routes**
-- [ ] `index.tsx` — list page with `validateSearch`
-- [ ] `create.tsx` — create page
-- [ ] `$featureId/index.tsx` — detail page with loader prefetch
-- [ ] `$featureId/edit.tsx` — edit page with loader prefetch
-
-**i18n**
-- [ ] Feature keys added to `en/translation.json`
-- [ ] Feature keys added to `lo/translation.json`
+Every file of the folder layout that the feature needs exists, plus: the list route has `validateSearch`; the detail and edit routes load in a loader; a barrel exists only where a file outside the folder imports from it; every key is in both locale files.

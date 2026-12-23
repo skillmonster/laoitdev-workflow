@@ -98,7 +98,7 @@ If the design system or the reference shows another icon for an action, it wins.
 7. Every `default` choice is marked, and every unanswered question is under `Open questions`.
 8. Each screen has a `Motion:` line (or `none`) built from `references/motion.md` or the design system.
 9. Each screen has an `Accessibility:` line (`references/accessibility.md` section 3) and a `Responsive:` line (`references/responsive.md` section 7).
-10. Each screen has an `Effects:` line (or `none`) built from `references/effects.md`; no effect is listed that its Personality does not allow without a reason.
+10. Each screen has an `Effects:` line (or `none`) built from `references/effects.md`; no effect is listed that its Personality does not allow without an explicit instruction (section 0).
 11. Each picture or animated image (illustration, hero, Lottie) is listed in an `Images:` line (or `none`) built from `references/illustration.md`; an agent never draws one or adds a library without the user's yes.
 
 ## 9. Which reference to read, and when

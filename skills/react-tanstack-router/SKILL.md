@@ -105,6 +105,8 @@ export const Route = createFileRoute('/_layout/your-section/your-feature/')({
 // src/routes/_layout/your-section/your-feature/-feature-page.tsx
 // The route file exports only `Route` (react-refresh lint rule); the page component lives in a
 // sibling file named `-<name>-page.tsx`, which TanStack skips when generating routes.
+const Route = getRouteApi('/_layout/your-section/your-feature/')   // never import Route from the route file
+
 export function FeaturePage() {
   const { t } = useTranslation()
   const searchParams = Route.useSearch()
@@ -126,76 +128,24 @@ export function FeaturePage() {
 }
 ```
 
-### Create Page
+### Create, detail and edit pages
 
-```tsx
-// src/routes/_layout/your-section/your-feature/create.tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { FeatureForm } from '@/features/your-feature/components/FeatureForm'
-
-export const Route = createFileRoute('/_layout/your-section/your-feature/create')({
-  beforeLoad: () => ({ breadcrumb: 'breadcrumbs.createFeature' }),
-  component: FeatureCreatePage,
-})
-
-function FeatureCreatePage() {
-  return <FeatureForm />
-}
-```
-
-### Detail Page (with loader prefetch)
+Same shape as the list page: the route file exports only `Route`, the page component is in a sibling `-<name>-page.tsx`. A create route has only `beforeLoad` and `component`. Detail (`$featureId/index.tsx`) and edit (`$featureId/edit.tsx`) load the record in the loader:
 
 ```tsx
 // src/routes/_layout/your-section/your-feature/$featureId/index.tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { FeatureDetail } from '@/features/your-feature/components/FeatureDetail'
-import { YOUR_FEATURE_QUERY_KEYS } from '@/features/your-feature/constants/query-keys'
-import { yourFeatureService } from '@/features/your-feature/services/your-feature.service'
-
 export const Route = createFileRoute('/_layout/your-section/your-feature/$featureId/')({
   beforeLoad: () => ({ breadcrumb: 'breadcrumbs.featureDetail' }),
-  loader: async ({ params, context }) => {
-    const id = Number(params.featureId)
-    await context.queryClient.ensureQueryData({
-      queryKey: YOUR_FEATURE_QUERY_KEYS.DETAIL(id),
-      queryFn: ({ signal }) => yourFeatureService.getById(id, signal),
-    })
-  },
+  loader: ({ params, context }) =>
+    context.queryClient.ensureQueryData({
+      queryKey: YOUR_FEATURE_QUERY_KEYS.detail(Number(params.featureId)),
+      queryFn: () => getYourFeature({ data: { id: Number(params.featureId) } }),   // Start: the server function; Vite: yourFeatureService.getById(id, signal)
+    }),
   component: FeatureDetailPage,
 })
-
-function FeatureDetailPage() {
-  const { featureId } = Route.useParams()
-  return <FeatureDetail featureId={Number(featureId)} />
-}
 ```
 
-### Edit Page
-
-```tsx
-// src/routes/_layout/your-section/your-feature/$featureId/edit.tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { FeatureEditForm } from '@/features/your-feature/components/FeatureEditForm'
-import { YOUR_FEATURE_QUERY_KEYS } from '@/features/your-feature/constants/query-keys'
-import { yourFeatureService } from '@/features/your-feature/services/your-feature.service'
-
-export const Route = createFileRoute('/_layout/your-section/your-feature/$featureId/edit')({
-  beforeLoad: () => ({ breadcrumb: 'breadcrumbs.editFeature' }),
-  loader: async ({ params, context }) => {
-    const id = Number(params.featureId)
-    await context.queryClient.ensureQueryData({
-      queryKey: YOUR_FEATURE_QUERY_KEYS.DETAIL(id),
-      queryFn: ({ signal }) => yourFeatureService.getById(id, signal),
-    })
-  },
-  component: FeatureEditPage,
-})
-
-function FeatureEditPage() {
-  const { featureId } = Route.useParams()
-  return <FeatureEditForm featureId={Number(featureId)} />
-}
-```
+Without TanStack Query (Start only) the loader returns the server function's result and the page reads it with `Route.useLoaderData()`.
 
 ---
 

@@ -5,7 +5,7 @@ description: "Foundational standards for a TanStack Start (React) + TypeScript c
 
 # TanStack Start Standard — Read This First (Start projects)
 
-The **framework** skill for TanStack Start. It owns **no** UI-component rules (those belong to the matched theme skill) and it does not replace `start-server-functions`, which holds the security rules for server functions. Run **`frontend-standard`** detection first to confirm the framework. For Next.js read `nextjs-standard`; for a legacy Vite SPA read `react-standard`. Never mix them.
+The **framework** skill for TanStack Start. It owns **no** UI-component rules (those belong to the matched theme skill) and it does not replace `start-server-functions`, which holds the security rules for server functions. Unless the brief or plan names the stack, run **`frontend-standard`** detection first. For Next.js read `nextjs-standard`; for a legacy Vite SPA read `react-standard`. Never mix them.
 
 Facts marked *(checked)* were run on `@tanstack/react-start` 1.170.1 with Vite 8, React 19 and Node 24. Facts marked *(docs)* come from the official docs and were not run here. Re-check both against the installed versions (`package.json` and the lockfile beat this text).
 
@@ -44,23 +44,6 @@ A loader that works on a page refresh can break on client navigation because it 
 
 ---
 
-## Setup
-
-Scaffold with bun (checked flags, full list and generated files in `references/setup.md`):
-
-```bash
-bunx @tanstack/cli@latest create <name> --framework React --build-tool vite --blank --no-git --no-intent \
-  --package-manager bun --toolchain eslint --non-interactive --target-dir <path>
-```
-
-- `@tanstack/react-start` and `@tanstack/react-router` are both in the scaffold's `dependencies`. Vite 8 or newer is required (Vite is an optional peer; Rsbuild is the alternative).
-- The scaffold has **no `typecheck` and no `test` script**. Add them (see [Verify](#verify)).
-- `routeTree.gen.ts` appears on the first `vite dev` or `vite build`. Never edit it.
-- After `bun add`, restart `vite dev`. Adding a package while it runs can break React in the browser with `Invalid hook call` *(checked)*.
-- Add the UI library from the matched theme skill.
-
----
-
 ## Folder structure
 
 ```
@@ -84,19 +67,9 @@ src/
 
 ## Root route and router
 
-```tsx
-// src/routes/__root.tsx
-export const Route = createRootRoute({
-  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: '...' }] }),
-  component: RootComponent,      // providers that need route data (i18n), then <Outlet />
-  shellComponent: RootDocument,  // <html>, <HeadContent />, <Scripts />, document-level providers and the theme script
-})
-```
+Read `references/setup.md` before you touch `__root.tsx`, `router.tsx`, `start.ts`, `vite.config.ts` or the scripts. Always true: `getRouter()` returns a new instance on each call, and per-request state (QueryClient, i18n) is created from it or in the root component, never in a module-level variable. A server function in a root or layout `beforeLoad` runs once per client navigation *(checked)*: prefer a loader with a long `staleTime`. After `bun add`, restart `vite dev`: adding a package while it runs can break React with `Invalid hook call` *(checked)*.
 
-- `HeadContent` goes in `<head>` and `Scripts` at the end of `<body>`. Forgetting either breaks the app.
-- `getRouter()` must return a new instance each call. Per-request state (QueryClient, i18n) is created from it or inside the root component, never in a module-level variable.
-- A server function in a root or layout `beforeLoad` runs once per client navigation *(checked: two requests in one navigation)*. Prefer a loader with a long `staleTime`, or Query, for data that rarely changes.
-- Page-level routing, search params and guards: `react-tanstack-router`. URL filters: `frontend-filter-pattern`.
+Page-level routing, search params and guards: `react-tanstack-router`. URL filters: `frontend-filter-pattern`.
 
 ---
 
@@ -136,14 +109,7 @@ Do not enable these unless the user asks, and say once that they are experimenta
 
 ## Verify
 
-The scaffold ships `lint` and `build` only. Add these scripts, then use them as the role's `verify:`:
-
-```json
-"typecheck": "tsc --noEmit",
-"test": "vitest run --passWithNoTests"
-```
-
-`verify:` = `bun run lint && bun run typecheck && bun run test && bun run build`. The scaffold's ESLint config is strict (`@typescript-eslint/no-unnecessary-condition`, `ban-ts-comment`); fix findings, do not disable rules.
+`verify:` = `bun run lint && bun run typecheck && bun run test && bun run build`. The scaffold lacks `typecheck` and `test` (`references/setup.md`). Its ESLint config is strict: fix findings, do not disable rules.
 
 ---
 
@@ -151,7 +117,7 @@ The scaffold ships `lint` and `build` only. Add these scripts, then use them as 
 
 Read the one matching the work:
 
-- `references/setup.md` — scaffold flags, generated files, config, aliases, versions
+- `references/setup.md` — scaffold flags, generated files, root route and router, config, aliases, scripts, versions
 - `references/rendering.md` — hydration rules, theme script, i18n per request, selective SSR, prerender and SPA mode
 - `references/logging.md` — Pino and the request middleware, with its known gaps
 - `references/deploy.md` — serving the build, env, caching, CDN, Cloudflare notes

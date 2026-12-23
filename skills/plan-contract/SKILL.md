@@ -42,7 +42,7 @@ Do not write application code. The output is a plan file only.
   agent: designer
   skills: <resolved absolute paths of ui-design and ux-heuristics, plus frontend-design when `Project type` says `design system: none` for a role whose `note:` is not staff back office, admin or internal, or when a screen is a marketing or brand-facing page; a customer app with no design system always gets it>
   references: <for every frontend role the feature touches, absolute paths from its Project type: design system folder, prototype folder, feature reference file (a Figma link is written as url + node id); `none` only when all three are none>
-  files: docs/handoffs/<feature>/01-design.md
+  files: docs/handoffs/<feature>/01-design.md (and 01-design-<page>.md files when it has more than 3 screens)
   inputs: 00-brief.md
   done-when: 01-design.md exists, status draft, every screen lists all five states, report has Standards check
 

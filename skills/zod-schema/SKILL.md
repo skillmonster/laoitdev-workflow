@@ -20,6 +20,9 @@ This skill exists because Zod 4 kept the v3 *spelling* of several APIs while cha
 - **Never assume `z.infer` is the right type for form state.** It is `z.output`. Form state is usually `z.input`.
 - **Never write v3 string formats** — `z.email()`, not `z.string().email()`. See the [rename table](#v3--v4-rename-table).
 - **Never rely on `.default()` to handle `null`.** It only fires on `undefined`. A Go backend marshalling a nil pointer sends `null`, and the schema will throw.
+- **No `z.coerce` and no `.catch()` in a create or edit form schema.** Coercion makes `z.input` `unknown` and breaks `defaultValues`; `.catch()` swallows the user's mistake instead of showing a message. Both belong at boundaries that receive strings or untrusted input (FormData, URL).
+- **Never cast a default** (`as any`, `as never`): it hides a real input/output mismatch.
+- **Messages are translated**: they come in through the schema factory (`frontend-i18n`), never as literals.
 - **One schema per contract, derived not retyped.** Build update/patch/filter schemas from the base with `.extend()` / `.partial()` / `.pick()` — never copy fields by hand.
 
 ---
@@ -56,25 +59,6 @@ z.string().transform(s => s.length).prefault('tuna')  // ✅ 'tuna' is a valid i
 
 **Rule of thumb:** a type error on `.default()` almost always means `.prefault()` was the intent. Don't "fix" it by casting the default or by loosening the schema — that hides a real behavioral difference.
 
-### Nested object defaults
-
-`.default({})` on an object requires the **full** output object, which forces every inner default to be written twice. `.prefault({})` lets the inner schemas supply their own:
-
-```ts
-const ThemeSchema = z.object({
-  primary: z.string().default('#7C4DFF'),
-  mode: z.enum(['light', 'dark']).default('light'),
-})
-
-const ConfigSchema = z.object({
-  theme: ThemeSchema.prefault({}),   // ✅ inner defaults apply — nothing duplicated
-  name: z.string(),
-})
-
-ConfigSchema.parse({ name: 'a' })
-// => { name: 'a', theme: { primary: '#7C4DFF', mode: 'light' } }
-```
-
 ### Handling `null` from an API
 
 `.default()` and `.prefault()` both ignore `null`. When a backend can send `null` for a missing value — Go `*string`, MySQL `NULL`, an optional JSON field — say so explicitly:
@@ -84,14 +68,7 @@ notes: z.string().nullish().transform(v => v ?? ''),   // null | undefined → '
 count: z.number().nullable().catch(0),                 // also survives wrong types
 ```
 
-### Dynamic defaults
-
-Pass a function when the value must differ per parse — it is called each time, not captured once:
-
-```ts
-id: z.uuid().default(() => crypto.randomUUID()),
-createdAt: z.date().default(() => new Date()),
-```
+For a default on a nested object (`.prefault({})`) or one computed per parse, read `references/defaults.md`.
 
 ---
 
@@ -180,19 +157,6 @@ Read the owning skill for the wiring; this skill only settles what the schema it
 | Next.js Server Actions | `nextjs-server-actions` | `parsedInput` is `z.output`. What the client may send is `z.input`. Never take identity or role from `parsedInput`. |
 | nuqs (Next.js client params) | `nextjs-nuqs` | nuqs parsers replace Zod for scalar params. Only use Zod inside `parseAsJson(schema)`. Don't maintain a parallel Zod schema for the same params. |
 | React Hook Form | — | `useForm<z.input<S>, unknown, z.output<S>>(…)`. If the resolver reports a `Zod3Type` mismatch, upgrade `@hookform/resolvers`; never downgrade Zod. |
-
----
-
-## Anti-patterns
-
-| Don't | Why |
-|---|---|
-| `z.string().trim().default('x')` | The default skips `.trim()`. Use `.prefault()`. |
-| `as any` / `as never` on a `.default()` value | Hides a real input/output mismatch that will resurface at runtime. |
-| `z.coerce.number()` in a form schema | `z.input` becomes `unknown`, breaking `defaultValues` typing. Coerce at the boundary that actually receives strings (FormData, URL). |
-| A second schema hand-written to mirror an existing one | They drift. Derive with `.extend()` / `.partial()` / `.pick()`. |
-| `.catch()` on a create/update form field | It swallows the user's mistake instead of showing a message. `.catch()` is for untrusted non-user input. |
-| Hardcoded English messages | Messages are translated — pass them in through the schema factory. See `frontend-i18n`. |
 
 ---
 
