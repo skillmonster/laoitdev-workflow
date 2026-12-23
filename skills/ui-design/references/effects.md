@@ -6,7 +6,7 @@ Source labels as in `motion-catalog.md`: `G` general practice, not verified; `no
 
 ## 1. How to judge
 - **Blocker:** an effect makes text or a meaningful control fail contrast (WCAG 1.4.3 text, 1.4.11 components; `accessibility.md`), or hides content that cannot be reached another way.
-- **Major:** an effect not allowed for the Personality (table below) with no recorded reason; a raw value (hex, pixel, blur radius) in the spec instead of a token name.
+- **Major:** an effect not allowed for the Personality (table below) with no explicit instruction (`SKILL.md` section 0; a reason alone is not enough); a raw value (hex, pixel, blur radius) in the spec instead of a token name.
 - **Minor, Nit:** as in `ux-heuristics` section D. Taste is not judged.
 
 ## 2. Kinds

@@ -76,7 +76,7 @@ Work in the project you are building (the workspace), not in this repository.
 | Frontend only | `/plan-fe` | `docs/handoffs/<feature>/plan-fe.md` |
 | Backend only | `/plan-be` | `docs/handoffs/<feature>/plan-be.md` |
 | Flutter app only | `/plan-mobile` | `docs/handoffs/<feature>/plan-mobile.md` |
-| Design only (own step, or a Figma frame) | `/plan-design` | `plan-design.md`, then `01-design.md` |
+| Design only (own step, or a Figma frame) | `/plan-design` | `plan-design.md`, then `01-design.md` (plus one `01-design-<page>.md` per page when it has more than 3 screens) |
 | Several scopes | `/plan-contract` first, then `/plan-be` and `/plan-fe` (one `/plan-fe` per frontend role) | `00-brief.md`, `01-design.md`, `02-contract.md`, then one plan each |
 | Small single-scope change (at most 2 files, no contract) | `/plan-be light: <request>` or `/plan-fe light: <request>` | one task block in chat, no file |
 
@@ -124,7 +124,7 @@ agents-src/            the agents, edited here only
 agents/                generated: Claude Code format
 codex/agents/          generated: Codex role files (.toml)
 cursor/agents/         generated: Cursor agent files
-agent-refs/            files the designer agent reads
+agent-refs/            files the designer and frontend agents read
 hooks/                 SessionStart hook and one hook file per host
 tools/                 resolve-skill.sh, check-plugin.sh, build-hosts.sh, install-agents.sh, scaffold-be.sh
 docs/hosts.md          host facts and test status
@@ -150,7 +150,7 @@ Edit agents only in `agents-src/`; `check-plugin.sh` fails when the generated fi
 
 The question method in `skills/plan-contract/references/grill.md` is adapted from the `grilling` skill in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Copyright (c) 2026 Matt Pocock), rewritten for this workflow.
 
-The craft checks in `skills/ui-audit` (step 9) and `skills/ui-design/references/craft.md` are adapted from the detector rules of [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), rewritten for this workflow.
+The craft checks in `skills/ui-audit/references/craft-checks.md` and `skills/ui-design/references/craft.md` are adapted from the detector rules of [Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), rewritten for this workflow.
 
 ## License
 

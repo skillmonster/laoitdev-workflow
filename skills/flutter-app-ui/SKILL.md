@@ -49,7 +49,7 @@ Before creating a widget, search `shared/widgets` and the nearest similar featur
 ## 6. Strings (i18n, transition)
 
 - Every visible string is a key in **both** `assets/langs/lo_LA.json` and `assets/langs/en_US.json`, used as `'key'.tr` in pages/widgets only. Keys are `snake_case`; a new error key ends `_err_msg` (older keys also use `_err_mssg` and `_error_msg`; do not rename them). Add a key to both files in the same change: the two files already differ by a few keys.
-- Lao text: write yourself only a one-to-three common-word label; every sentence is `TBD [native review]` for a Lao reader. Never leave a `lo` value empty.
+- Lao text: write yourself only a one-to-three common-word label; every sentence waits for a Lao reader. In a spec its `lo` cell is `TBD [native review]`; in `lo_LA.json` the value is the English text, never `TBD` or empty, and the key is listed under `Awaiting Lao text` in the done file until the reviewed text replaces it.
 - Numbers, dates, money: use `intl` formatters from `core/utils`; never string concatenation.
 - When i18n migrates to `gen-l10n`, this section is replaced; do not start it unasked.
 

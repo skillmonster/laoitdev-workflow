@@ -8,7 +8,7 @@ Rules (which effect, for which Personality) live in `ui-design/references/effect
 | Shadow | `Paper elevation={n}` or `sx={{ boxShadow: (theme) => theme.shadows[n] }}`. Use the project's chosen levels only; `Card` and `Button` defaults come from the theme `components` overrides (`disableElevation` on buttons) |
 | Transparency | `alpha(theme.palette.primary.main, 0.08)` from `@mui/material/styles`, never a literal `rgba`; opacity for disabled comes from the component's own disabled state |
 | Blur | `sx={{ backdropFilter: 'blur(...)', bgcolor: alpha(theme.palette.background.paper, ...) }}` on a sticky `AppBar` or overlay only. The blur value is `none` until the design system names one: ask |
-| Gradient | `sx={{ background: ... }}` built from palette colors, Customer app only (`ui-design` effects.md) |
+| Gradient | `sx={{ background: ... }}` built from palette colors, Customer app and Self-serve only (`ui-design` effects.md) |
 | Radius | `theme.shape.borderRadius` through `sx={{ borderRadius: n }}` (a multiplier of the theme value); no literal pixels |
 | Hover shadow | `theme.transitions.create('box-shadow', ...)` with the durations of `motion.md` here |
 | Reduced contrast modes | keep a border on every elevated surface so it survives forced-colors |

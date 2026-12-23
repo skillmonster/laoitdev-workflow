@@ -5,7 +5,7 @@ description: "How to use TanStack Query v5 for data fetching and cache managemen
 
 # Data Fetching with TanStack Query
 
-> **Which stack?** Run `frontend-standard` detection if unsure.
+> **Which stack?** The brief or plan names it; run `frontend-standard` detection only when neither does.
 > - **TanStack Start:** read this file. Reads call server functions; writes go through `useServerFn` + `useMutation` (rules in `start-server-functions`).
 > - **React SPA (Vite, existing projects):** read this file AND `references/react-spa-vite.md` before writing code (Axios services, client-only fetch hooks, `useMutation` as the write path).
 > - **Next.js:** follow the existing Next.js notes in this file (below).

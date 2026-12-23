@@ -8,7 +8,7 @@ Rules (which effect, for which Personality) live in `ui-design/references/effect
 | Shadow | the `shadow-*` utilities, only the levels the project uses; shadcn components set their own (card, popover, dialog); do not add shadows to them in feature code |
 | Transparency | color with opacity from a token: `bg-primary/10`, `bg-background/80`; never a literal `rgba` |
 | Blur | `backdrop-blur-*` together with a translucent token background (`bg-background/95`), on a sticky bar or overlay only (`layout.md` has the sticky action bar). The blur level is `none` until the design system names one: ask |
-| Gradient | `bg-gradient-to-*` with token colors, Customer app only (`ui-design` effects.md) |
+| Gradient | `bg-gradient-to-*` with token colors, Customer app and Self-serve only (`ui-design` effects.md) |
 | Radius | `rounded-*`, derived from `--radius` (`tokens.md`); change the variable, not each class |
 | Hover shadow | `transition-shadow` with `duration-150` and `ease-out` (`motion.md` here) |
 | Forced colors | keep a border on every elevated surface; `forced-colors:` variants only when a component needs one |

@@ -58,29 +58,13 @@ export const getOrder = createServerFn({ method: 'GET' })   // 1. no .middleware
 
 ## Authentication in one place (fail-closed)
 
-```ts
-// core/server/global-auth.ts
-const PUBLIC_DIRS = ['src/features/auth/server/']   // the only folders whose functions need no session
+`globalAuth` in `core/server/global-auth.ts` already protects every function outside `PUBLIC_DIRS`; a feature adds nothing. It proves a session exists and grants nothing: the Go API decides roles and ownership. Three rules for feature code:
 
-export const globalAuth = createMiddleware({ type: 'function' }).server(async ({ next, serverFnMeta }) => {
-  if (PUBLIC_DIRS.some((d) => serverFnMeta.filename.startsWith(d))) return next()
-  if (!transport().hasSession()) throw new Error('Unauthorized')   // is the session cookie present? (the transport knows its name)
-  return next()
-})
+- **Never put a private function in a public folder**, and keep the list to login, logout and getMe.
+- **Do not wrap `createServerFn` in your own helper** (`authedFn('POST')`): the compiler strips the handler only when it sees `createServerFn(...)` in the file, and the build fails *(checked)*.
+- Buttons and pages take roles and permissions from `getMe`; never copy a permission rule here.
 
-// start.ts
-createStart(() => ({ functionMiddleware: [globalAuth], requestMiddleware: [csrf, requestLogger] }))
-```
-
-Checked on a production build: a function in `features/auth/server/` answered with no cookie; `listCategories`, with no `.middleware()`, answered `Unauthorized`, and with a cookie returned data. It runs before per-function middleware *(checked)*.
-
-- **It proves a session exists. It does not grant anything.** The Go API validates the token and decides roles and ownership (invariant 3). The handler gets a client bound to the token and request id from `apiFor(context.requestId)` (`core/server/api-for.server.ts`, code in `references/auth-bff.md`). A global middleware cannot add typed context to handlers, which is why `apiFor` exists.
-- **Keep `apiFor` in a `*.server.ts` file, not in `global-auth.ts`.** `start.ts` is in the client bundle's import graph; a server-only import in it fails the build *(checked)*.
-- **The public list is a folder rule.** A private function placed in a public folder is open. Review the list (probe P6) and keep it to login, logout and getMe.
-- **More middleware stacks on top**: `.middleware([auditMiddleware])` on a function runs after `globalAuth` *(checked)*. Use it for logging, not for permissions.
-- **Do not wrap `createServerFn` in your own helper** (`authedFn('POST')`, to avoid repeating a line). The compiler only strips the handler when it sees `createServerFn(...)` in the file: the helper version failed the build with the server import in the client bundle *(checked)*.
-- Server routes group with a pathless layout and `server.middleware` (`references/server-routes.md`); pages use the `_layout` `beforeLoad` (UX only).
-- **Roles and permissions:** do not copy rules here. The `getMe` function returns the roles and permissions the Go API reports; pages and buttons use them (`references/auth-bff.md`, "Permissions in the UI"). A coarse role check per function is an extra layer you may add; the Go API stays the authority.
+Read `references/global-auth.md` before you create or change `global-auth.ts`, `start.ts`, `PUBLIC_DIRS` or a middleware.
 
 ---
 
@@ -98,7 +82,7 @@ const mutation = useMutation({                            // only when @tanstack
 })
 ```
 
-- Without Query, call the function in the submit handler, keep `isPending` and the error in component state (or in `tanstack-form`), then `router.invalidate()` to reload loader data.
+- Without Query, call the function in the submit handler, keep `isPending` and the error in component state (or in `tanstack-form`), then `await router.invalidate({ sync: true })` to reload loader data and wait for it before you report success or move focus.
 - `queryClient.invalidateQueries` refreshes Query data; `router.invalidate()` reloads loader data and route context. Use both only when a mutation changes both (a login does).
 - A form that must work before the page hydrates: `<form method="post" action={fn.url} encType="multipart/form-data">` with a FormData validator, and `throw redirect(...)` on success. See `references/advanced.md`.
 - Disable the fields until `useHydrated()` is true when the form needs JavaScript.
@@ -136,6 +120,7 @@ A review accepts a server function only when the probes in `references/probes.md
 
 ## References
 
+- `references/global-auth.md` — the global middleware, `PUBLIC_DIRS`, stacking middleware, what was checked
 - `references/auth-bff.md` — the transport interface, login, logout, `getMe` with permissions, the `_layout` guard, `/forbidden`, `apiFor`, `failApi`, safe redirect
 - `auth-bearer.md`, `auth-refresh.md`, `auth-cookie-forward.md` — read only the one for the project's `auth transport:`
 - `references/probes.md` — the security probes with commands and expected results

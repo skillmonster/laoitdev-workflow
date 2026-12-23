@@ -5,7 +5,7 @@ description: "How to build forms using TanStack Form v1 (TanStack Start, Next.js
 
 # TanStack Form — Step-by-Step
 
-> **Which stack?** Run `frontend-standard` detection if unsure.
+> **Which stack?** The brief or plan names it; run `frontend-standard` detection only when neither does.
 > - **TanStack Start:** read this file. Only the `onSubmit` call and the `TFunction` import differ (Start submits through a server function).
 > - **React SPA (Vite, existing projects):** read this file; the Vite `onSubmit` is the default shown here (this skill has no `references/react-spa-vite.md`, nothing is Vite-only).
 > - **Next.js:** follow the existing Next.js notes in this file.
@@ -34,7 +34,6 @@ Form-related files map to the feature folder defined in `feature-architecture`:
 |---|---|
 | Form component | `features/your-feature/components/YourFeatureForm.tsx` |
 | Schema + `formOptions` | `features/your-feature/schemas/your-feature.schema.ts` |
-| `YourFeatureFormApi` type alias | `features/your-feature/types/index.ts` |
 | `withForm` section components | `features/your-feature/components/YourFeatureFormSections/BasicInfoSection.tsx` |
 
 **Never** put schema or `formOptions` inside the component file — the schema lives in `schemas/`, the component in `components/`. `withForm` section components always go under `YourFeatureFormSections/` inside `components/`.
@@ -277,31 +276,7 @@ When a field uses `field.Select` or `field.Autocomplete`, the `defaultValues` ty
 | Checkbox / Switch | `boolean` | `false` |
 | Nullable text | `string \| null` | `null as string \| null` |
 
-```ts
-// OPTIONS defined in constants/your-feature.constants.ts (string values)
-export const STATUS_OPTIONS = [
-  { value: 'active', label: 'yourFeature.status.active' },
-  { value: 'inactive', label: 'yourFeature.status.inactive' },
-] as const
-
-// defaultValues in schemas/your-feature.schema.ts
-export const featureFormOptions = formOptions({
-  defaultValues: {
-    status: '' as string,               // ✅ matches string option values
-    category_id: null as number | null, // ✅ matches number option values, optional
-  },
-})
-```
-
-```ts
-// ❌ Wrong — type mismatch with string options
-defaultValues: { status: null as string | null }  // if Zod expects z.string().min(1)
-defaultValues: { status: 0 }                      // number default for string options
-
-// ✅ Correct
-defaultValues: { status: '' as string }           // required string Select
-defaultValues: { status: null as string | null }  // optional string Select + z.string().nullable()
-```
+A mismatch such as `status: 0` for string options, or `null` where the schema says `z.string().min(1)`, fails silently or at run time.
 
 ---
 

@@ -3,8 +3,8 @@
 Read when you write a screen spec, a component, or review either. A design system's own accessibility rules win (section 0 of `SKILL.md`). Criterion numbers, levels and thresholds below were checked against the W3C text of WCAG 2.2 (Recommendation of 12 December 2024). Practice marked `team default` is this team's choice, not a standard.
 
 ## 1. How to judge
-- **Blocker:** a failure of a Level A or AA criterion below. The user cannot use the screen, or cannot know what happened.
-- **Major:** a `team default` rule broken, or a Level AAA criterion the team has adopted (marked). A deviation needs a one-line reason in the spec.
+- **Blocker:** a failure of a Level A or AA criterion below, or of 2.3.3 (Level AAA, adopted by the team as a Blocker). The user cannot use the screen, or cannot know what happened.
+- **Major:** a `team default` rule broken. A deviation needs a one-line reason in the spec.
 - **Minor** and **Nit** are used as in `ux-heuristics` section D (for example a name that is correct but unclear, or a spec line with the wrong format). Reviewers report Blockers and Majors only.
 - **Taste:** not a severity and not judged here.
 - A spec cannot prove any of this. A reviewer checks that the spec states it; the running page is checked with `ui-audit`. Anything not run is `not checked`.
@@ -24,7 +24,7 @@ Read when you write a screen spec, a component, or review either. A design syste
 | No trap | 2.1.2 No Keyboard Trap | A | Focus can always leave a component by keyboard; a dialog traps focus only while open, and closes with Escape. |
 | Moving content | 2.2.2 Pause, Stop, Hide | A | Anything that moves by itself for more than 5 s has pause, stop or hide (carousels: `motion.md` 2c). |
 | Flashing | 2.3.1 Three Flashes | A | Nothing flashes more than 3 times in a second. |
-| Interaction motion | 2.3.3 Animation from Interactions | AAA | Adopted as Major: motion from a user action can be turned off (`prefers-reduced-motion`; `motion.md` rule 5). |
+| Interaction motion | 2.3.3 Animation from Interactions | AAA | Adopted as Blocker: motion from a user action can be turned off (`prefers-reduced-motion`; `motion.md` rule 5). |
 | Skip link | 2.4.1 Bypass Blocks | A | Blocks repeated across pages (header, menu, sidebar) can be skipped: a skip link to the main content, the first stop on Tab. |
 | Focus order | 2.4.3 Focus Order | A | Tab order follows reading order; opening a dialog moves focus into it and closing returns it to the trigger. |
 | Focus visible | 2.4.7 Focus Visible | AA | A visible focus indicator on every keyboard-operable control. Never `outline: none` without a replacement. |

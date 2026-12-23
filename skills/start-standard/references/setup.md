@@ -71,6 +71,17 @@ export const startInstance = createStart(() => ({
 }))
 ```
 
+```tsx
+// src/routes/__root.tsx
+export const Route = createRootRoute({
+  head: () => ({ meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: '...' }] }),
+  component: RootComponent,      // providers that need route data (i18n), then <Outlet />
+  shellComponent: RootDocument,  // <html>, <HeadContent />, <Scripts />, document-level providers and the theme script
+})
+```
+
+`HeadContent` goes in `<head>` and `Scripts` at the end of `<body>`: forgetting either breaks the app. Never edit `routeTree.gen.ts`. Add the UI library from the matched theme skill.
+
 `tsconfig.json` has `paths` for `#/*` and `@/*` (both `./src/*`). `package.json` has `"imports": { "#/*": "./src/*" }`. Use `@/` in code, like the other frontend skills.
 
 ## Scripts to add

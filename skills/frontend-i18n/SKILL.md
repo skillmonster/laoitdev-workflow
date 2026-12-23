@@ -14,7 +14,7 @@ This skill owns the **rules**, which are the same everywhere. The **library** di
 
 ## Which library does this project use?
 
-Run **`frontend-standard`** detection if you don't already know the framework, then read the matching reference:
+The brief or plan names the framework (else run **`frontend-standard`** detection). Read the matching reference:
 
 | Framework | Library | Read |
 |---|---|---|
@@ -146,6 +146,10 @@ When the backend adds a code, register it in both locale files at the same time.
 6. If it's an API error code, register it in the error translator too.
 
 ---
+
+## Lao text that is not written yet
+
+A `lo` cell of `01-design.md` that says `TBD [native review]` is a note to people, never a value. Put the key in both locale files with the **English text** as the `lo` value, so a user never sees `TBD`, a raw key or an empty label, and list the key under `Awaiting Lao text` in `04-fe-done.md`. Do not write the Lao sentence yourself. The same holds for a new key with no design spec whose Lao text you are unsure of: write it yourself only for a label of one to three common words. When the reviewed text arrives, replace the value and take the key off the list.
 
 ## Reference files
 
