@@ -64,6 +64,20 @@ GET /api/v1/slow     1200.3 ms       http.response.status_code=200
 The database span fills the request: look at the query and its index. A long request with short children means our own code
 or a call without a span.
 
+## Across two services
+
+`shop-api` calls `payment-api`; the insert fails there (PostgreSQL). One `request_id`, one trace, three log lines.
+
+```
+POST /api/v1/orders            [shop-api]      1.1 ms  ERROR
+└─ POST payment-api            [shop-api]      1.0 ms  ERROR  http.response.status_code=500
+   └─ POST /api/v1/payments    [payment-api]   0.7 ms  ERROR
+      └─ INSERT                [payment-api]   0.6 ms         error.type=23505  db.constraint=uk_payments_email
+```
+
+Follow the errors down: the deepest span is the cause, the ones above only pass it on. Two separate traces instead of one
+means the caller lacks `Transport{Internal: true}`, the callee runs `Tracing(false)`, or `ctx` was not passed to the request.
+
 ## Queries
 
 ```logql
