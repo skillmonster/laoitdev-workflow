@@ -1,0 +1,265 @@
+{
+ "uid": "service-health",
+ "title": "Service health",
+ "tags": [
+  "start-here"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 41,
+ "refresh": "30s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "env",
+    "label": "Environment",
+    "type": "query",
+    "datasource": {
+     "type": "loki",
+     "uid": "loki"
+    },
+    "query": {
+     "type": 1,
+     "label": "env",
+     "stream": "",
+     "refId": "env"
+    },
+    "refresh": 2
+   },
+   {
+    "name": "service",
+    "label": "Service",
+    "type": "query",
+    "datasource": {
+     "type": "loki",
+     "uid": "loki"
+    },
+    "query": {
+     "type": 1,
+     "label": "service",
+     "stream": "",
+     "refId": "service"
+    },
+    "refresh": 2,
+    "multi": true,
+    "includeAll": true,
+    "allValue": ".+",
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "request_id",
+    "label": "Request ID",
+    "type": "textbox",
+    "query": "",
+    "current": {
+     "text": "",
+     "value": ""
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Failing now: 5xx by service and path",
+   "type": "timeseries",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum by (service, path) (count_over_time({env=\"$env\", service=~\"$service\"} | json | event=\"http.request\" | status >= 500 [$__auto]))",
+     "queryType": "range",
+     "legendFormat": "{{service}} {{path}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 2,
+   "title": "Slowest paths: p95",
+   "type": "timeseries",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "quantile_over_time(0.95, {env=\"$env\", service=~\"$service\"} | json | event=\"http.request\" | unwrap duration_ms | __error__=\"\" [$__auto]) by (service, path)",
+     "queryType": "range",
+     "legendFormat": "{{service}} {{path}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 3,
+   "title": "Requests by service",
+   "type": "timeseries",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 6
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum by (service) (rate({env=\"$env\", service=~\"$service\"} | json | event=\"http.request\" [$__auto]))",
+     "queryType": "range",
+     "legendFormat": "{{service}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 4,
+   "title": "Client errors (4xx) by path",
+   "type": "timeseries",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 6
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum by (service, path, status) (count_over_time({env=\"$env\", service=~\"$service\"} | json | event=\"http.request\" | status >= 400 | status < 500 [$__auto]))",
+     "queryType": "range",
+     "legendFormat": "{{service}} {{path}} {{status}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 5,
+   "title": "Latest errors: the cause, not the request line",
+   "type": "logs",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 24,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{env=\"$env\", service=~\"$service\", level=\"error\"} | json | event != \"http.request\"",
+     "queryType": "range"
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "enableLogDetails": true,
+    "sortOrder": "Descending",
+    "wrapLogMessage": true
+   }
+  },
+  {
+   "id": 6,
+   "title": "One request across all services (type its Request ID above)",
+   "type": "logs",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{env=\"$env\"} |= \"$request_id\" | json | request_id != \"\" | request_id=\"$request_id\"",
+     "queryType": "range"
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "enableLogDetails": true,
+    "sortOrder": "Ascending",
+    "wrapLogMessage": true
+   }
+  }
+ ]
+}

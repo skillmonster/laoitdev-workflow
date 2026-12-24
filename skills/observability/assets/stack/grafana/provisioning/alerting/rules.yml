@@ -1,0 +1,68 @@
+# All three rules read the logs, so they work with every Observability: line. Send them somewhere:
+# Alerting > Contact points in Grafana, then test it.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: services
+    folder: Services
+    interval: 1m
+    rules:
+      - uid: http-5xx-ratio
+        title: Errors above 5%
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations: { summary: 'More than 5% of requests to {{ $labels.service }} ({{ $labels.env }}) fail', __dashboardUid__: service-health, __panelId__: "1" }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              # at least 10 requests, so one failure at night does not page anyone
+              expr: >-
+                100 * sum by (service, env) (count_over_time({env=~".+"} | json | event="http.request" | status >= 500 [5m]))
+                / (sum by (service, env) (count_over_time({env=~".+"} | json | event="http.request" [5m])) >= 10)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [5] } }] }
+      - uid: http-p95
+        title: p95 above 1 s
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations: { summary: '{{ $labels.service }} ({{ $labels.env }}) is slow', __dashboardUid__: service-health, __panelId__: "2" }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: quantile_over_time(0.95, {env=~".+"} | json | event="http.request" | unwrap duration_ms | __error__="" [5m]) by (service, env)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [1000] } }] }
+      - uid: service-silent
+        title: Service went silent
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations: { summary: '{{ $labels.service }} ({{ $labels.env }}) wrote logs in the last hour but none for 10 minutes', __dashboardUid__: service-health, __panelId__: "3" }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (service, env) (count_over_time({env=~".+"} [1h]))
+                unless sum by (service, env) (count_over_time({env=~".+"} [10m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }

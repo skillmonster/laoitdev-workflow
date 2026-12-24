@@ -1,0 +1,138 @@
+// ---- Logs: containers that opt in with the label observability.logs=true ----
+discovery.docker "apps" {
+  host             = "tcp://docker-api:2375"
+  refresh_interval = "15s"
+  filter {
+    name   = "label"
+    values = ["observability.logs=true"]
+  }
+}
+
+loki.source.docker "apps" {
+  host       = "tcp://docker-api:2375"
+  targets    = discovery.docker.apps.targets
+  forward_to = [loki.process.contract.receiver]
+}
+
+// The structured-logging contract: only service, env and level become labels. Ids stay in the line.
+loki.process "contract" {
+  forward_to = [loki.write.loki.receiver]
+  stage.json {
+    expressions = { service = "", env = "", level = "", time = "" }
+  }
+  stage.labels {
+    values = { service = "", env = "", level = "" }
+  }
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+  }
+  // A line that is not JSON (a panic, a library banner) is kept and findable.
+  stage.match {
+    selector = "{service=\"\"}"
+    stage.static_labels {
+      values = { service = "unparsed" }
+    }
+  }
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// ---- Traces: idle until an app sends OTLP; needs the traces profile ----
+otelcol.receiver.otlp "apps" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces = [otelcol.processor.attributes.redact.input]
+  }
+}
+
+// Second line of defence for services that use a stock instrumentation library.
+otelcol.processor.attributes "redact" {
+  action {
+    key    = "url.full"
+    action = "delete"
+  }
+  action {
+    key    = "url.query"
+    action = "delete"
+  }
+  action {
+    key    = "http.url"
+    action = "delete"
+  }
+  action {
+    key    = "http.target"
+    action = "delete"
+  }
+  action {
+    key    = "client.address"
+    action = "delete"
+  }
+  output {
+    traces = [otelcol.processor.transform.redact.input]
+  }
+}
+
+otelcol.processor.transform "redact" {
+  error_mode = "ignore"
+  trace_statements {
+    context    = "spanevent"
+    statements = [
+      `delete_key(attributes, "exception.message")`,
+      `delete_key(attributes, "exception.stacktrace")`,
+    ]
+  }
+  output {
+    traces = [otelcol.processor.tail_sampling.keep.input]
+  }
+}
+
+// Decided after the request ended, so no failure is lost. Every span of a trace must reach this Alloy.
+otelcol.processor.tail_sampling "keep" {
+  decision_wait = "10s"
+  policy {
+    name = "errors"
+    type = "status_code"
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+  policy {
+    name = "slow"
+    type = "latency"
+    latency {
+      threshold_ms = 1000
+    }
+  }
+  policy {
+    name = "sample"
+    type = "probabilistic"
+    probabilistic {
+      sampling_percentage = 10
+    }
+  }
+  output {
+    traces = [otelcol.processor.batch.tempo.input]
+  }
+}
+
+otelcol.processor.batch "tempo" {
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}

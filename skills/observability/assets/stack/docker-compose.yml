@@ -1,0 +1,75 @@
+# One stack serves many projects. Only Grafana has a published port, on localhost for the reverse
+# proxy that terminates HTTPS. Apps join the `observability` network only for metrics or traces.
+name: observability
+
+x-base: &base
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  grafana:
+    <<: *base
+    image: grafana/grafana:13.4.1
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SECURITY_SECRET_KEY: ${GRAFANA_SECRET_KEY:?set GRAFANA_SECRET_KEY in .env}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    networks: [backend, edge]
+
+  loki:
+    <<: *base
+    image: grafana/loki:3.7.11
+    command: [-config.file=/etc/loki/config.yml]
+    volumes: ["./loki/config.yml:/etc/loki/config.yml:ro", "loki:/loki"]
+    networks: [backend]
+
+  alloy:
+    <<: *base
+    image: grafana/alloy:v1.23.0
+    command: [run, --server.http.listen-addr=127.0.0.1:12345, --storage.path=/var/lib/alloy, --disable-reporting, /etc/alloy/config.alloy]
+    volumes: ["./alloy/config.alloy:/etc/alloy/config.alloy:ro", "alloy:/var/lib/alloy"]
+    networks: [backend, docker-api, observability]
+
+  # Alloy never sees the Docker socket. This proxy answers GET on containers and networks only.
+  # That still includes container environment variables, so nothing but Alloy joins its network.
+  docker-api:
+    <<: *base
+    image: tecnativa/docker-socket-proxy:3.4
+    environment: { CONTAINERS: 1, NETWORKS: 1, POST: 0 }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [docker-api]
+
+  prometheus:
+    <<: *base
+    profiles: [metrics]
+    image: prom/prometheus:v3.17.0
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=90d]
+    volumes: ["./prometheus:/etc/prometheus:ro", "prometheus:/prometheus"]
+    networks: [backend, observability]
+
+  tempo:
+    <<: *base
+    profiles: [traces]
+    image: grafana/tempo:3.1.2
+    command: [-config.file=/etc/tempo/config.yml]
+    volumes: ["./tempo/config.yml:/etc/tempo/config.yml:ro", "tempo:/var/tempo"]
+    networks: [backend]
+
+networks:
+  edge: {}
+  backend: { internal: true }
+  docker-api: { internal: true }
+  observability: { name: observability, internal: true }
+
+volumes: { grafana: {}, loki: {}, alloy: {}, prometheus: {}, tempo: {} }

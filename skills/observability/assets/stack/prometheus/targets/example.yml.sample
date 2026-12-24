@@ -1,0 +1,3 @@
+# One file per project, named <project>.yml. Same service and env values as the app's log lines.
+- targets: ["shop-api:9464"]
+  labels: { service: shop-api, env: prod }

@@ -1,0 +1,14 @@
+# Delete this file when the project runs without the traces profile.
+apiVersion: 1
+datasources:
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    url: http://tempo:3200
+    jsonData:
+      tracesToLogsV2: # a span opens the log lines of its trace
+        datasourceUid: loki
+        customQuery: true
+        query: '{service="$${__span.tags["service.name"]}"} | json | trace_id="$${__trace.traceId}"'
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m

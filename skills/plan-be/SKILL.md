@@ -24,6 +24,7 @@ Do not write application code. The output is a plan file only. Never include fro
 | any SQL statement (query, schema, migration, transaction) | `backend-postgres/SKILL.md` when `AGENTS.md` has `Database: postgres` or `go.mod` requires `github.com/jackc/pgx`; otherwise `backend-mysql/SKILL.md`. List only one |
 | file or attachment upload | `backend-file-upload/SKILL.md` |
 | any log statement | `backend-logging/SKILL.md` and `structured-logging/SKILL.md` |
+| wiring logs, metrics or traces to Grafana; an outbound HTTP client or a new service when `AGENTS.md` has an `Observability:` line | `observability/SKILL.md`, plus only the references its line names. Without that line and without a request for it, never list it |
 | DTOs, response shapes | `backend-request-response/SKILL.md` |
 | typed errors, validation | `backend-error-validation/SKILL.md` |
 | login, issuing or verifying tokens, password storage, a role gate, replacing the Auth stub | `backend-auth/SKILL.md`, plus only the one reference its decision table picks (list that path under `references:`); never for a task that only reads the user through `utils.GetUserIDAsInt` |
