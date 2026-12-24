@@ -59,11 +59,9 @@ export const logger = pino({
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
     level: (label) => ({ level: label }),
-    // Pino injects hostname + pid via `bindings`. Both are noise in a
-    // container — the orchestrator already knows which container emitted this.
-    bindings: () => ({}),
   },
 
+  // Setting `base` also drops Pino's default hostname + pid: noise in a container.
   base: {
     service: process.env.SERVICE_NAME ?? 'shop-bff',
     env,
@@ -92,9 +90,8 @@ export const logger = pino({
 })
 ```
 
-`bindings: () => ({})` is worth calling out — without it every line carries
-`"hostname":"a3f9c1e0b2d4","pid":1`, which is ~40 wasted bytes on every line
-and tells you nothing that the container label doesn't.
+Never add a `bindings` formatter that returns `{}`: it removes `service` and `env` from
+every line along with `hostname` and `pid`.
 
 ---
 
