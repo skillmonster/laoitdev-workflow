@@ -1,7 +1,7 @@
 ---
 name: structured-logging
 description: >-
-  The LaoITdev logging contract: the shape of every log line in every service (Next.js or TanStack Start in TypeScript, and Go/Fiber): field names, level policy, request-id propagation, redaction, event naming, what not to log. Read before writing, editing or reviewing any code that emits a log or reports an error, even when the user says only "add a console.log", "handle this error", "why can't I find this request in the logs" or "clean up these logs", and whenever code with console.log, fmt.Println, log.Printf or ad-hoc logger.info strings is touched: untyped logging drifts from the contract unless checked here. Tracing and metrics are out of scope.
+  The LaoITdev logging contract: the shape of every log line in every service (Next.js or TanStack Start in TypeScript, and Go/Fiber): field names, level policy, request-id propagation, redaction, event naming, what not to log. Read before writing, editing or reviewing any code that emits a log or reports an error, even when the user says only "add a console.log", "handle this error", "why can't I find this request in the logs" or "clean up these logs", and whenever code with console.log, fmt.Println, log.Printf or ad-hoc logger.info strings is touched: untyped logging drifts from the contract unless checked here. Shipping logs, tracing and metrics belong to observability, which is opt-in.
 version: 1.0.0
 ---
 
@@ -18,15 +18,15 @@ service agrees on the schema. **The schema below is the contract; deviating
 from it in one service silently breaks querying for all of them.**
 
 > **Scope boundary.** This skill owns *what a log line looks like*. It does
-> not own distributed tracing (OpenTelemetry spans) or metrics — those were
-> evaluated and deliberately deferred; see [Deliberately out of scope](#deliberately-out-of-scope).
+> not own distributed tracing (OpenTelemetry spans), metrics or log shipping — those are
+> opt-in per project (the `observability` skill); see [Deliberately out of scope](#deliberately-out-of-scope).
 > TypeScript style inside the logger module stays with `typescript-conventions`.
 
 ---
 
 ## The contract
 
-Ten fields. Five are mandatory on every line.
+Eleven fields. Five are mandatory on every line.
 
 | Field | Req | Type | Notes |
 |---|:--:|---|---|
@@ -37,6 +37,7 @@ Ten fields. Five are mandatory on every line.
 | `message` | ✅ | string | **Static** lowercase phrase. See [Message discipline](#message-discipline). |
 | `request_id` | ⬤ | UUID string | Mandatory on anything inside a request. Absent only for startup/shutdown/cron. |
 | `actor_id` | ⬤ | string | Mandatory on a line written inside a request that has an authenticated user: the user or staff id, as a string. Absent before auth and outside requests. |
+| `trace_id` | ○ | 32 hex digits | Only when traces are on (`observability`). Bound by the middleware; `request_id` stays. |
 | `event` | ○ | dotted string | Machine-queryable name: `slip.verify`, `session.refresh`. |
 | `err` | ○ | object | Only on `level: error` / `warn`. Shape fixed — see [Errors](#errors). |
 | `duration_ms` | ○ | integer | Any operation that took measurable time. Integer, never float, never a string. |
@@ -55,7 +56,7 @@ Everything else is a free-form domain field. Rules for those:
 
 ### Reserved names — never use for domain data
 
-`time` `level` `service` `env` `message` `request_id` `actor_id` `event` `err` `duration_ms`
+`time` `level` `service` `env` `message` `request_id` `actor_id` `trace_id` `event` `err` `duration_ms`
 `hostname` `pid`.
 
 Also avoid `msg`, `error`, `ts`, `timestamp`, `requestId`, `traceId` — these are
@@ -256,8 +257,8 @@ Before considering logging work done:
 
 ## Deliberately out of scope
 
-**Distributed tracing (OpenTelemetry) and application metrics are not part of
-this contract, by decision, not by oversight.** Do not add `@vercel/otel`,
+**Distributed tracing (OpenTelemetry) and application metrics are off unless `AGENTS.md` has an
+`Observability:` line that names them; then `observability` says how, in the Go services.** Do not add `@vercel/otel`,
 `NodeSDK`, span creation, or a `MeterProvider` to a Next.js service on the
 grounds that "observability best practice" calls for it.
 
@@ -270,11 +271,8 @@ cheap and meaningful.
 
 Revisit this when a concrete question appears that `request_id` cannot answer —
 typically "this is intermittently slow and I cannot tell which hop." At that
-point add tracing to the Go services first.
-
-If a user explicitly asks for tracing or metrics, help them — but say once that
-this contract deliberately omits it and why, so the decision is re-made rather
-than drifted into.
+point propose the `Observability:` line; if a user asks for tracing or metrics, use
+`observability`.
 
 ---
 

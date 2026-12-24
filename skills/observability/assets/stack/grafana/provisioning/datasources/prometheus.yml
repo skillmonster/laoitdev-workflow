@@ -1,0 +1,4 @@
+# Delete this file when the project runs without the metrics profile.
+apiVersion: 1
+datasources:
+  - { name: Prometheus, uid: prometheus, type: prometheus, url: http://prometheus:9090 }
