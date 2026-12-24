@@ -52,7 +52,10 @@ q := b.Insert("tags").Columns("item_id", "kind").Values(id, kind).
 // Claim jobs from a queue, Postgres: one statement
 free := squirrel.Select("id").From("items").Where(squirrel.Eq{"status": "queued"}).OrderBy("id").Limit(10).
     Suffix("FOR UPDATE SKIP LOCKED")
-q := b.Update("items").Set("status", "running").Where(squirrel.Expr("id IN (?)", free)).Suffix("RETURNING id")
+q := b.Update("items").Prefix("WITH free AS (?)", free).Set("status", "running").
+    From("free").Where("items.id = free.id").Suffix("RETURNING items.id")
+// Never `id IN (?)` with a LIMIT and SKIP LOCKED: Postgres may run the inner query once per row and claim far more
+// than the limit (seen: 50 rows for LIMIT 5).
 
 // Claim jobs, MySQL: in one transaction, SELECT the ids with that same `free` query, then UPDATE them by id
 ```
