@@ -28,9 +28,15 @@ backend-crud samples work unchanged apart from the points in this file. The star
 
 ## Query builder: Squirrel
 
-Build every SELECT/INSERT/UPDATE/DELETE with Squirrel and the **Dollar** placeholder format. Squirrel
-already defaults to `$1` style, but set it explicitly through one shared builder so a copied MySQL
-sample (`squirrel.Question`) can't slip in — `?` placeholders fail at runtime on Postgres.
+Build every SELECT/INSERT/UPDATE/DELETE with Squirrel and the **Dollar** placeholder format, through one
+shared builder. Squirrel's own default is `?`, which fails at runtime on Postgres. The one exception is a
+query nested inside another: build it with plain `squirrel.Select`, and the outer `psql` numbers everything.
+
+Raw SQL strings are not used, however short the query and whatever the neighbouring file does. Anything beyond a plain
+statement (upsert, lock, `EXISTS`, CTE, `INSERT ... SELECT`, many rows) has a tested recipe in
+`backend-standard` `references/squirrel-recipes.md`; that file also names the few cases where raw SQL is allowed, with
+`// raw sql: <reason>` above it. Before you finish, run `bash <plugin-root>/tools/check-raw-sql.sh <backend repo>`: it lists
+new or changed raw SQL, and each hit is a failure.
 
 ```go
 // internal/repository/builder.go — one builder for every repository
@@ -238,7 +244,8 @@ if errors.Is(err, sql.ErrNoRows) {
 ## Common pitfalls
 
 **❌ Don't**
-- Use `squirrel.Question` or `?` placeholders
+- Write a raw SQL string without `// raw sql: <reason>`, or a whole statement inside `squirrel.Expr`
+- Use `squirrel.Question` in a query that is executed
 - Call `LastInsertId()` — use `RETURNING`
 - Rely on an FK index existing — create it
 - Use `TIMESTAMP` without time zone, or store calendar dates as timestamps

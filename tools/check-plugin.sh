@@ -22,4 +22,6 @@ for f in .claude-plugin/*.json .codex-plugin/plugin.json .cursor-plugin/plugin.j
 # 7 the SKILL.md of a start-* skill stays at most 12 KB (the rest goes in references/)
 for f in skills/start-*/SKILL.md; do [ -f "$f" ] || continue
   [ "$(wc -c < "$f")" -le 12288 ] || bad "$f is over 12 KB (move detail into references/)"; done
+# 8 the raw SQL checker still finds what it must
+bash tools/test-check-raw-sql.sh || fail=1
 [ $fail = 0 ] && echo "OK: plugin checks passed ($(ls skills | wc -l | tr -d ' ') skills)"; exit $fail
