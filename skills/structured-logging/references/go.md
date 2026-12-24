@@ -57,7 +57,7 @@ Three things, in this order, outermost first: adopt or generate the request id, 
 request on the way out (and bind a request logger into the context), recover panics.
 
 ```go
-app.Use(requestid.New())                   // reuses an incoming X-Request-Id, else a UUID; echoes it back
+app.Use(middleware.RequestID())            // reuses an incoming X-Request-Id that is a UUID, else mints one; echoes it back
 app.Use(middleware.RequestLogger(logger))
 app.Use(middleware.Recover())
 ```
@@ -66,9 +66,9 @@ The sample is Fiber **v2** (`*fiber.Ctx`, `c.UserContext`, `c.SetUserContext`,
 `c.Locals("requestid")`). `backend-standard` selects `references/v2.md` or `references/v3.md` from
 `go.mod`; read that one first. On v3 the handler takes `fiber.Ctx`, the imports are
 `github.com/gofiber/fiber/v3` and `.../v3/middleware/requestid`, the context lines are
-`c.SetContext(utils.WithLogger(c.Context(), log))`, the id is `requestid.FromContext(c)`, and
-`requestid.New` takes `requestid.Config{Generator: fiberutils.UUIDv4}` (`github.com/gofiber/utils/v2`),
-since v3's default id is not a UUID.
+`c.SetContext(utils.WithLogger(c.Context(), log))`, and the id is `requestid.FromContext(c)`.
+`middleware.RequestID` (starter, `request_id.go`) wraps Fiber's `requestid` on both majors, because Fiber
+accepts any inbound text.
 `c.Route().Path`, `c.Response().StatusCode()` and `c.Method()` are the same on both.
 
 ```go
@@ -167,10 +167,20 @@ twice). Ids are strings: `utils.IDField("item_id", id)` converts an int id.
 
 ```go
 func ErrField(err error) zap.Field {
+	if code, constraint, text, ok := database.ErrInfo(err); ok { // a driver error: its own text can quote row values
+		fields := []zap.Field{zap.String("type", "database"), zap.String("message", text), zap.String("code", code)}
+		if constraint != "" {
+			fields = append(fields, zap.String("constraint", constraint))
+		}
+		return zap.Dict("err", fields...)
+	}
 	fields := []zap.Field{zap.String("type", fmt.Sprintf("%T", err)), zap.String("message", err.Error())}
 	var fe *fiber.Error
 	if errors.As(err, &fe) {
 		fields = append(fields, zap.Int("status", fe.Code))
+		if fe.Code == fiber.StatusNotFound { // v2 puts the requested URL in this text
+			fields[1] = zap.String("message", "no such route")
+		}
 	}
 	var coded interface{ Code() string } // the project's typed error (backend-error-validation)
 	if errors.As(err, &coded) {

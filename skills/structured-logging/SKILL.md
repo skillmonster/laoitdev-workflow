@@ -130,11 +130,13 @@ Fixed shape, and **no stack traces**:
 "err": { "type": "Error", "message": "TLV parse failed: unexpected tag 62", "code": "EMVCO_TAG", "status": 422 }
 ```
 
-`type` and `message` required; `code` and `status` when available.
+`type` and `message` required; `code`, `status` and `constraint` when available. A database error carries its
+driver code and the constraint name, never the driver's own text when that can quote a row value
+(`Duplicate entry 'mali@example.com'`).
 
 A `warn` or `error` line answers what, where, to whom and during what on its own: it carries the id of every entity involved (`<entity>_id`, strings), `actor_id` when a user is known, `event`, and `step` when the operation has more than one step. Reading the line must not require the code or the database.
 
-An expected outcome (404, 409, 422, 401) is not logged by the service: the request line is its one record and carries `err`, `actor_id` and `path_id` (the `:id` of the route). A service logs unexpected failures only, once.
+An expected outcome (404, 409, 422, 401) is not logged by the service: the request line is its one record and carries `err`, `actor_id` and `path_id` (the `:id` of the route). A service logs unexpected failures only, once. One exception: a rejected login logs `login rejected` with `event: auth.login` at `warn`, so failed logins can be counted and alerted on.
 
 Stack traces are excluded on purpose: they are 10–40× the size of the rest of
 the line, they are mostly framework frames, and in practice they get skimmed
@@ -171,9 +173,10 @@ browser ──► Next middleware ──► RSC / route handler ──► Go API
 ```
 
 Rules:
-1. The **outermost** service generates it (`crypto.randomUUID()`), only if the
-   inbound request has no `x-request-id`. Reuse an existing one — that is how a
-   caller-supplied ID survives the whole chain.
+1. The **outermost** service generates it (`crypto.randomUUID()`), unless the
+   inbound request has an `x-request-id` that is a UUID. Reuse that one — it is how a
+   caller-supplied ID survives the whole chain. Replace anything else: the header comes
+   from outside and lands in every log line.
 2. Echo it back on the response. Support can then read it off a failed request
    and hand it to an engineer, who greps once.
 3. Every outbound call forwards it. A `fetch` wrapper that forgets this is the
@@ -283,7 +286,7 @@ Read the one matching the code being written:
   the shared `ky` client, `next.config` requirements
 - `references/start.md` — the same contract on TanStack Start: request middleware,
   the child logger in `context`, known gaps (route pattern, `srvx` access log)
-- `references/go.md` — zerolog setup, Fiber middleware, context propagation,
+- `references/go.md` — zap setup, Fiber middleware, context propagation,
   MySQL query logging
 - `references/examples.md` — a full annotated request traced through both
   services, dev and prod output side by side, plus common anti-patterns

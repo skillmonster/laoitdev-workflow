@@ -124,10 +124,12 @@ middleware's only logging job is minting the ID.
 ```ts
 import { NextResponse, type NextRequest } from 'next/server'
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const SKIP = /^\/(_next|favicon\.ico|health|.*\.(png|jpg|svg|woff2?))/
 
 export function middleware(req: NextRequest) {
-  const requestId = req.headers.get('x-request-id') ?? crypto.randomUUID()
+  const inbound = req.headers.get('x-request-id') ?? ''
+  const requestId = UUID.test(inbound) ? inbound : crypto.randomUUID() // outside input: only a UUID is kept
 
   const headers = new Headers(req.headers)
   headers.set('x-request-id', requestId)

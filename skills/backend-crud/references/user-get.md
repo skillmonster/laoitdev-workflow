@@ -80,10 +80,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id int) (*models.User, err
     )
 
     if err != nil {
-        if err == sql.ErrNoRows {
-            return nil, fmt.Errorf("user not found")
-        }
-        return nil, fmt.Errorf("query user: %w", err)
+        return nil, fmt.Errorf("query user: %w", err) // %w keeps sql.ErrNoRows for the service
     }
 
     // Step 3: Build required nested object (always present)
@@ -110,11 +107,15 @@ func (r *UserRepository) GetByID(ctx context.Context, id int) (*models.User, err
 ```go
 func (s *UserService) GetByID(ctx context.Context, id int) (*models.User, error) {
     user, err := s.repo.GetByID(ctx, id)
+    if stderrors.Is(err, sql.ErrNoRows) { // stderrors is the standard "errors" package
+        return nil, errors.EntityNotFound("User", id)
+    }
     if err != nil {
-        if err.Error() == "user not found" {
-            return nil, errors.EntityNotFound("User", strconv.Itoa(id))
-        }
-        return nil, errors.NewInternalError("Failed to retrieve user", err.Error())
+        utils.Logger(ctx).Error("user fetch failed",
+            zap.String("event", "user.get"),
+            utils.IDField("user_id", id),
+            utils.ErrField(err))
+        return nil, errors.NewInternalError("failed to fetch user") // Generic message, no SQL details
     }
     return user, nil
 }
@@ -124,18 +125,12 @@ func (s *UserService) GetByID(ctx context.Context, id int) (*models.User, error)
 
 ```go
 func (h *UserHandler) GetUser(c *fiber.Ctx) error {
-    // Extract context (if authenticated)
-    userID, err := utils.GetUserIDAsInt(c)
-    if err != nil {
-        return err // Already formatted
-    }
-
     id, err := utils.PathID(c.Params("id"), math.MaxInt32)
     if err != nil {
         return err // typed 422 on field id, written by ErrorHandler
     }
 
-    user, err := h.service.GetByID(c.Context(), id)
+    user, err := h.service.GetByID(c.UserContext(), id)
     if err != nil {
         return utils.HandleError(c, err)
     }

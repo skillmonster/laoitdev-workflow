@@ -71,7 +71,9 @@ func (r *UserRepository) GetAll(ctx context.Context, filter models.UserListFilte
     countQuery := baseQuery.Columns("COUNT(u.id)")
     countSQL, countArgs, _ := countQuery.ToSql()
     var total int
-    r.db.QueryRowContext(ctx, countSQL, countArgs...).Scan(&total)
+    if err := r.db.QueryRowContext(ctx, countSQL, countArgs...).Scan(&total); err != nil {
+        return nil, 0, fmt.Errorf("count users: %w", err)
+    }
 
     // Data query from base with nested object columns
     dataQuery := baseQuery.
@@ -101,11 +103,13 @@ func (r *UserRepository) GetAll(ctx context.Context, filter models.UserListFilte
         var departmentName sql.NullString
 
         // Step 2: Scan all fields including nested into intermediates
-        rows.Scan(
+        if err := rows.Scan(
             &u.ID, &u.Username, &u.Email, &u.FullName, &u.Role, &u.Status, &u.CreatedAt,
             &positionID, &positionName,          // Scan required nested fields
             &departmentID, &departmentName,      // Scan optional nested fields
-        )
+        ); err != nil {
+            return nil, 0, fmt.Errorf("scan user: %w", err)
+        }
 
         // Step 3: Build required nested object (always present)
         u.Position = models.Position{
@@ -124,6 +128,9 @@ func (r *UserRepository) GetAll(ctx context.Context, filter models.UserListFilte
 
         users = append(users, u)
     }
+    if err := rows.Err(); err != nil {
+        return nil, 0, fmt.Errorf("read users: %w", err)
+    }
 
     return users, total, nil
 }
@@ -135,7 +142,8 @@ func (r *UserRepository) GetAll(ctx context.Context, filter models.UserListFilte
 func (s *UserService) List(ctx context.Context, filter models.UserListFilter) ([]models.User, int, error) {
     users, total, err := s.repo.GetAll(ctx, filter)
     if err != nil {
-        return nil, 0, errors.NewInternalError("Failed to retrieve users", err.Error())
+        utils.Logger(ctx).Error("user list failed", zap.String("event", "user.list"), utils.ErrField(err))
+        return nil, 0, errors.NewInternalError("failed to fetch users") // Generic message, no SQL details
     }
     return users, total, nil
 }
@@ -158,20 +166,14 @@ func (h *UserHandler) ListUsers(c *fiber.Ctx) error {
         Search:   c.Query("search"),
     }
 
-    users, total, err := h.service.List(c.Context(), filter)
+    users, total, err := h.service.List(c.UserContext(), filter)
     if err != nil {
         return utils.HandleError(c, err)
     }
 
     meta := utils.NewPageMeta(total, page, pageSize)
 
-    return utils.FlatSuccess(c, "Users retrieved successfully", map[string]interface{}{
-        "users":       users,  // Use plural entity name
-        "total":       meta.Total,
-        "page":        meta.Page,
-        "page_size":   meta.PageSize,
-        "total_pages": meta.TotalPages,
-    })
+    return utils.FlatSuccess(c, "Users retrieved successfully", "users", users, meta)  // Use plural entity name
 }
 ```
 
@@ -193,10 +195,7 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/users?role=
       "department": {"id": 3, "name": "Engineering"}
     }
   ],
-  "total": 50,
-  "page": 1,
-  "page_size": 10,
-  "total_pages": 5
+  "pagination": { "total": 50, "page": 1, "pageSize": 10, "totalPages": 5 }
 }
 ```
 

@@ -41,9 +41,11 @@ fi
 
 if [ "$engine" = postgres ]; then
   copy "$assets/internal/database/db_postgres.go" internal/database/db.go
+  copy "$assets/internal/database/db_postgres_test.go" internal/database/db_test.go
   copy "$assets/migrations/001_init_postgres.sql" migrations/001_init.sql
 else
   copy "$assets/internal/database/db.go" internal/database/db.go
+  copy "$assets/internal/database/db_test.go" internal/database/db_test.go
   copy "$assets/migrations/001_init.sql" migrations/001_init.sql
 fi
 

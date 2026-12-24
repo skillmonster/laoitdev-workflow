@@ -71,11 +71,10 @@ re-logging — the service already logged with full detail.
 type UploadHandler struct {
 	service  *service.UploadService
 	validate *validator.Validate
-	logger   *zap.Logger
 }
 
-func NewUploadHandler(svc *service.UploadService, validate *validator.Validate, logger *zap.Logger) *UploadHandler {
-	return &UploadHandler{service: svc, validate: validate, logger: logger}
+func NewUploadHandler(svc *service.UploadService, validate *validator.Validate) *UploadHandler {
+	return &UploadHandler{service: svc, validate: validate}
 }
 
 // @Summary Upload temporary file
@@ -106,11 +105,7 @@ func (h *UploadHandler) UploadTemporaryFile(c *fiber.Ctx) error {
 	}
 
 	if err := utils.ValidateRequest(h.validate, req); err != nil {
-		// Expected client mistake — Warn (not Error) so you can see which field failed.
-		h.logger.Warn("request validation failed",
-			zap.String("operation", "UploadTemporaryFile"),
-			utils.ErrField(err))
-		return utils.HandleError(c, err)
+		return utils.HandleError(c, err) // 422; the request line logs it
 	}
 
 	// Defaults applied after validation (both fields are omitempty).
@@ -121,12 +116,13 @@ func (h *UploadHandler) UploadTemporaryFile(c *fiber.Ctx) error {
 		req.Subfolder = "temp"
 	}
 
-	metadata, err := h.service.UploadFile(c.Context(), req.File, req.Module, req.Subfolder)
+	metadata, err := h.service.UploadFile(c.UserContext(), req.File, req.Module, req.Subfolder)
 	if err != nil {
 		return utils.HandleError(c, err) // service already logged; maps typed error → status
 	}
 
-	h.logger.Info("temporary file uploaded",
+	utils.Logger(c.UserContext()).Info("temporary file uploaded",
+		zap.String("event", "file.upload"),
 		zap.String("filename", metadata.FileName),
 		zap.String("s3_key", metadata.S3Key))
 
@@ -144,11 +140,10 @@ server-side. Size/type violations are `BusinessError` (400); infrastructure fail
 ```go
 type UploadService struct {
 	s3Client *external.S3Client
-	logger   *zap.Logger
 }
 
-func NewUploadService(s3Client *external.S3Client, logger *zap.Logger) *UploadService {
-	return &UploadService{s3Client: s3Client, logger: logger}
+func NewUploadService(s3Client *external.S3Client) *UploadService {
+	return &UploadService{s3Client: s3Client}
 }
 
 func (s *UploadService) UploadFile(ctx context.Context, fileHeader *multipart.FileHeader, module, subfolder string) (*models.UploadMetadata, error) {
@@ -158,7 +153,9 @@ func (s *UploadService) UploadFile(ctx context.Context, fileHeader *multipart.Fi
 
 	file, err := fileHeader.Open()
 	if err != nil {
-		s.logger.Error("failed to open uploaded file",
+		utils.Logger(ctx).Error("file upload failed",
+			zap.String("event", "file.upload"),
+			zap.String("step", "open"),
 			utils.ErrField(err),
 			zap.String("filename", fileHeader.Filename))
 		return nil, errors.NewInternalError("failed to process file") // 500, no raw detail
@@ -178,7 +175,9 @@ func (s *UploadService) UploadFile(ctx context.Context, fileHeader *multipart.Fi
 	if err != nil {
 		// The S3 client returns a wrapped error with bucket/region/key — log it here,
 		// return a generic one so none of that reaches the client.
-		s.logger.Error("failed to upload file to s3",
+		utils.Logger(ctx).Error("file upload failed",
+			zap.String("event", "file.upload"),
+			zap.String("step", "s3_put"),
 			utils.ErrField(err),
 			zap.String("filename", fileHeader.Filename))
 		return nil, errors.NewInternalError("failed to upload file") // 500
@@ -200,11 +199,11 @@ func (s *UploadService) UploadFile(ctx context.Context, fileHeader *multipart.Fi
 
 func (s *UploadService) DeleteFile(ctx context.Context, s3Key string) error {
 	if s3Key == "" {
-		return errors.NewBusinessError("S3_KEY_REQUIRED", "S3 key is required", "") // 400
+		return errors.NewBusinessError("S3 key is required") // 400
 	}
 
 	if err := s.s3Client.DeleteFile(ctx, s3Key); err != nil {
-		s.logger.Error("failed to delete file from s3", utils.ErrField(err), zap.String("s3_key", s3Key))
+		utils.Logger(ctx).Error("file delete failed", zap.String("event", "file.delete"), zap.String("s3_key", s3Key), utils.ErrField(err))
 		return errors.NewInternalError("failed to delete file") // 500
 	}
 	return nil
@@ -213,18 +212,12 @@ func (s *UploadService) DeleteFile(ctx context.Context, s3Key string) error {
 // Content rules that can't be expressed as struct tags → typed BusinessError (400).
 func (s *UploadService) validateFile(fileHeader *multipart.FileHeader) error {
 	if fileHeader.Size > maxFileSize {
-		return errors.NewBusinessError(
-			"FILE_TOO_LARGE",
-			"File exceeds the 10MB maximum",
-			fmt.Sprintf("size: %d bytes", fileHeader.Size))
+		return errors.NewBusinessError("file exceeds the 10MB maximum")
 	}
 
 	ext := strings.ToLower(filepath.Ext(fileHeader.Filename))
 	if !allowedExtensions[ext] {
-		return errors.NewBusinessError(
-			"FILE_TYPE_NOT_ALLOWED",
-			"File type not allowed (PDF, DOC, DOCX, XLS, XLSX, PNG, JPG)",
-			fmt.Sprintf("ext: %s", ext))
+		return errors.NewBusinessError("file type not allowed (PDF, DOC, DOCX, XLS, XLSX, PNG, JPG)")
 	}
 	return nil
 }

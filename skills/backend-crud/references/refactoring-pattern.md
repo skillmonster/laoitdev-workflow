@@ -57,7 +57,7 @@ func (s *ProductService) Create(ctx context.Context, req *models.CreateProductRe
 
     id, err := s.repo.Create(ctx, data)
     if err != nil {
-        s.logger.Error("failed to create product", utils.ErrField(err))
+        utils.Logger(ctx).Error("product create failed", zap.String("event", "product.create"), utils.ErrField(err))
         return nil, errors.NewInternalError("failed to create product")
     }
     return s.repo.GetByID(ctx, id)
@@ -79,7 +79,7 @@ func (s *ProductService) BatchCreate(ctx context.Context, req *models.BatchCreat
     }
 
     if err := s.repo.BatchCreate(ctx, rows); err != nil {
-        s.logger.Error("failed to batch create products", utils.ErrField(err))
+        utils.Logger(ctx).Error("product batch create failed", zap.String("event", "product.batch_create"), utils.ErrField(err))
         return 0, errors.NewInternalError("failed to create products")
     }
     return len(rows), nil

@@ -233,7 +233,7 @@ if errors.Is(err, sql.ErrNoRows) {
 }
 ```
 
-Log `pgErr.ConstraintName` server-side (see backend-logging) so the cause is findable.
+`utils.ErrField(err)` logs the SQLSTATE and the constraint name, so the cause is findable; never log `pgErr.Detail`, it holds row values.
 
 ## Common pitfalls
 

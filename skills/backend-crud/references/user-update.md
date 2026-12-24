@@ -38,7 +38,7 @@ func (r *UserRepository) Update(ctx context.Context, id int, req *models.UpdateU
 
     rowsAffected, _ := result.RowsAffected()
     if rowsAffected == 0 {
-        return fmt.Errorf("user not found")  // Check affected rows
+        return sql.ErrNoRows // no such id
     }
 
     return nil
@@ -51,41 +51,54 @@ func (r *UserRepository) Update(ctx context.Context, id int, req *models.UpdateU
 func (s *UserService) Update(ctx context.Context, id int, req *models.UpdateUserRequest) (*models.User, error) {
     // Check user exists
     existing, err := s.repo.GetByID(ctx, id)
-    if err == sql.ErrNoRows {
-        return nil, errors.EntityNotFound("User", strconv.Itoa(id))
+    if stderrors.Is(err, sql.ErrNoRows) { // stderrors is the standard "errors" package
+        return nil, errors.EntityNotFound("User", id)
     }
     if err != nil {
-        s.logger.Error("Failed to fetch user", zap.Int("id", id), utils.ErrField(err))
-        return nil, fmt.Errorf("failed to fetch user") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user update failed",
+            zap.String("event", "user.update"),
+            zap.String("step", "fetch"),
+            utils.IDField("user_id", id),
+            utils.ErrField(err))
+        return nil, errors.NewInternalError("failed to fetch user") // Generic message, no SQL details
     }
 
     // Check email duplicate if changed
     if req.Email != existing.Email {
         duplicate, err := s.repo.GetByEmail(ctx, req.Email)
         if err != nil {
-            s.logger.Error("Failed to check email", zap.String("email", req.Email), utils.ErrField(err))
-            return nil, fmt.Errorf("failed to check email") // Generic message, no SQL details
+            utils.Logger(ctx).Error("user update failed",
+                zap.String("event", "user.update"),
+                zap.String("step", "check_email"),
+                utils.IDField("user_id", id),
+                utils.ErrField(err))
+            return nil, errors.NewInternalError("failed to check email") // Generic message, no SQL details
         }
         if duplicate != nil && duplicate.ID != id {
-            return nil, errors.NewBusinessError(
-                "EMAIL_ALREADY_EXISTS",
-                "Email already exists",
-                fmt.Sprintf("email: %s", req.Email))
+            return nil, errors.EntityExists("User", "email") // 409
         }
     }
 
     // Update user
     err = s.repo.Update(ctx, id, req)
     if err != nil {
-        s.logger.Error("Failed to update user", zap.Int("id", id), utils.ErrField(err))
-        return nil, fmt.Errorf("failed to update user") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user update failed",
+            zap.String("event", "user.update"),
+            zap.String("step", "update"),
+            utils.IDField("user_id", id),
+            utils.ErrField(err))
+        return nil, errors.NewInternalError("failed to update user") // Generic message, no SQL details
     }
 
     // Fetch updated user
     user, err := s.repo.GetByID(ctx, id)
     if err != nil {
-        s.logger.Error("Failed to fetch updated user", zap.Int("id", id), utils.ErrField(err))
-        return nil, fmt.Errorf("failed to fetch user") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user update failed",
+            zap.String("event", "user.update"),
+            zap.String("step", "fetch_updated"),
+            utils.IDField("user_id", id),
+            utils.ErrField(err))
+        return nil, errors.NewInternalError("failed to fetch user") // Generic message, no SQL details
     }
     return user, nil
 }
@@ -106,14 +119,10 @@ func (h *UserHandler) UpdateUser(c *fiber.Ctx) error {
     }
 
     if err := utils.ValidateRequest(h.validate, &req); err != nil {
-        // Expected client mistake — log at Warn (not Error) so you can see which fields failed.
-        h.logger.Warn("request validation failed",
-            zap.String("operation", "UpdateUser"),
-            utils.ErrField(err))
-        return utils.HandleError(c, err)
+        return utils.HandleError(c, err) // 422; the request line logs it
     }
 
-    user, err := h.service.Update(c.Context(), id, &req)
+    user, err := h.service.Update(c.UserContext(), id, &req)
     if err != nil {
         return utils.HandleError(c, err)
     }
@@ -148,32 +157,29 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 **Not Found (404):**
 ```json
 {
-  "message": "User not found",
-  "code": "USER_NOT_FOUND",
-  "detail": "id: 999"
+  "message": "User 999 not found",
+  "code": "NOT_FOUND"
 }
 ```
 
 **Duplicate (409):**
 ```json
 {
-  "message": "Email already exists",
-  "code": "EMAIL_ALREADY_EXISTS",
-  "detail": "email: john@example.com"
+  "message": "User with this email already exists",
+  "code": "CONFLICT"
 }
 ```
 
 **Validation Error (422):**
 ```json
 {
-  "message": "Validation failed",
+  "message": "validation failed",
   "code": "VALIDATION_FAILED",
   "errors": [
     {
       "field": "email",
       "tag": "email",
-      "message": "Email must be a valid email address",
-      "value": "invalid-email"
+      "message": "email must be a valid email address"
     }
   ]
 }
@@ -182,7 +188,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 ## Key Points
 
 - Check exists first (404 if not), then duplicates only if changed (409 if exists)
-- Validation: `utils.ValidateRequest()` → log failures at **Warn** (see missing fields) → `utils.HandleError()`
+- Validation: `utils.ValidateRequest()` → `utils.HandleError()` (the request line logs it)
 - Errors: `utils.HandleError()` for all service errors
 - Check affected rows (0=not found), fetch updated entity
 - Return 200 with specific entity name

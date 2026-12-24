@@ -96,8 +96,9 @@ routes — no business logic. Everything else lives under `internal/`, grouped b
   internal/
     errors/errors.go         typed errors: status + code + safe message (backend-error-validation)
     config/config.go         typed env config
-    database/db.go           *sql.DB pool + ping
+    database/db.go           *sql.DB pool + ping, ErrInfo (driver error without row values)
     middleware/
+      request_id.go          X-Request-Id: keep a UUID, else mint one
       logging.go             request logging
       recover.go             panic recovery
       auth.go                auth middleware (stub in assets — replace)
@@ -144,7 +145,7 @@ No `go.mod` or `cmd/api` yet? Read `references/bootstrap.md` (bootstrap order, s
 Order matters — request id and logging outermost so every request gets its one line (a panic unwinds through an inner logger without a line), recovery next, auth on protected groups:
 
 ```go
-app.Use(requestid.New())                   // adopt or generate X-Request-Id
+app.Use(middleware.RequestID())            // adopt an X-Request-Id that is a UUID, else generate one
 app.Use(middleware.RequestLogger(logger))  // one line per request, request logger into ctx
 app.Use(middleware.Recover())              // catch panics → 500, logged through the request logger
 app.Use(helmet.New())                      // security headers (nosniff, frame, referrer); free

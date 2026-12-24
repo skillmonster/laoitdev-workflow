@@ -4,10 +4,13 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
+	"strings"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 
 	"{module}/internal/config"
@@ -38,4 +41,20 @@ func Connect(cfg *config.Config) (*sql.DB, error) {
 	}
 
 	return db, nil
+}
+
+// ErrInfo describes a driver error for the log without the row values its text can carry; ok is
+// false when err is not one. utils.ErrField is the caller. The detail ("Key (email)=(...) already
+// exists") is never read; the message quotes a value only in class 22 (data exception) and in a
+// RAISE of our own (class P0).
+func ErrInfo(err error) (code, constraint, text string, ok bool) {
+	var pe *pgconn.PgError
+	if !errors.As(err, &pe) {
+		return "", "", "", false
+	}
+	text = pe.Message
+	if strings.HasPrefix(pe.Code, "22") || strings.HasPrefix(pe.Code, "P0") {
+		text = "postgres error " + pe.Code
+	}
+	return pe.Code, pe.ConstraintName, text, true
 }

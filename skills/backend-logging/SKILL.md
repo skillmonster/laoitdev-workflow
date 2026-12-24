@@ -1,8 +1,8 @@
 ---
 name: backend-logging
 description: >-
-  Structured logging conventions with zap for Go backends — which layers log (handler + service,
-  never the repository), which level to use (Warn for expected, Error for unexpected), what fields
+  Structured logging conventions with zap for Go backends — which layer logs (the service for
+  unexpected failures, the request line for every response, never the repository), which level to use, what fields
   to attach, and what must never be logged (passwords, tokens). Use this whenever you add or review
   logging in a Go service, decide a log level, wonder "should the repository log this?", pick what
   fields to include, or debug noisy/duplicate log output — even if the user only says "add logging",
@@ -17,28 +17,30 @@ leak. `structured-logging` owns the field names and shapes (`err` object, `reque
 the same event isn't logged three times) and **at what level** (so real problems aren't buried under
 expected ones). `references/go.md` of `structured-logging` has the zap wiring the starter uses.
 
-## Who logs: handler and service only
+## Who logs: the service and the request line
 
 The repository does **not** take a logger. It reports problems by returning an error; the service
-decides whether that error is expected or unexpected, logs it once with context, and returns a
-user-safe typed error upward. This is the rule that keeps logging from being duplicated across
+decides whether that error is expected or unexpected, logs only the unexpected one, once and with
+context, and returns a user-safe typed error upward. This is the rule that keeps logging from being duplicated across
 layers — see backend-standard for the layering rationale.
 
-- **Service** — logs repository and unexpected errors with `utils.ErrField(err)` plus identifying fields,
+- **Request line** (`middleware.RequestLogger`) — the one record of every response. For a status >= 400
+  it carries `err`, `actor_id` and `path_id`, so an expected outcome (400, 401, 404, 409, 422) needs no
+  other line.
+- **Service** — logs unexpected errors with `utils.ErrField(err)` plus identifying fields,
   then returns a typed, user-safe error (never the raw error). This is where the *full* error detail
   is captured for debugging. See backend-error-validation for the error translation.
-- **Handler** — logs parse/validation/auth failures **before** calling the service. On a service
-  error it calls the shared error handler (`utils.HandleError`) and does **not** log again — the
-  service already logged it. Double-logging here is the most common noise source; avoid it.
+- **Handler** — does not log failures. It returns the typed error (parse, validation, auth or service)
+  and the request line records it. Double-logging here is the most common noise source; avoid it.
 - **Repository** — no logger, no logging.
 
 ## Which level
 
 The level is about *expectedness*, not severity of wording:
 
-- **Warn** — expected outcomes that aren't success: not-found (404), failed validation, a hit
-  business rule (duplicate, constraint). These happen in normal operation; they shouldn't page
-  anyone.
+- **Warn** — degraded but handled, and worth watching in aggregate: a retry that succeeded, a fallback,
+  a slow query, a rejected login (`event: auth.login`). The request line of a 4xx is also Warn; the
+  middleware sets it. Nobody is paged.
 - **Error** — unexpected failures: a DB call failed, a downstream timed out, an invariant broke.
   These are the ones worth alerting on.
 - **Info** — meaningful state changes worth an audit trail (a record created/deleted with its ID).
@@ -62,12 +64,15 @@ log.Error("user create failed",
     utils.ErrField(err),
 )
 
-// Service, expected not-found:
-log.Warn("user not found",
+// Service, unexpected failure on a known entity:
+log.Error("user fetch failed",
     zap.String("event", "user.get"),
-    zap.String("user_id", strconv.Itoa(id)), // ids are strings in the log contract
+    utils.IDField("user_id", id), // ids are strings in the log contract
     utils.ErrField(err),
 )
+
+// Service, expected not-found: no log. The request line carries err and path_id.
+return nil, errors.EntityNotFound("User", id)
 ```
 
 Include on every line: `request_id` and `actor_id` (both come from the request logger, which `Auth`
@@ -88,11 +93,10 @@ Never log the email, name or other personal value when an id exists.
 
 | Situation | Layer | Level |
 |---|---|---|
-| Body parse fails | Handler | Warn (before service) |
-| Validation fails | Handler | Warn (before service) |
-| Auth/context missing | Handler | Warn (before service) |
-| Record not found | Service | Warn |
-| Duplicate / business rule hit | Service | Warn |
+| Body parse or validation fails | Request line | Warn (set by the middleware) |
+| Token missing or invalid (401), no permission (403) | Request line | Warn (set by the middleware) |
+| Record not found, duplicate, business rule hit | Request line | Warn (set by the middleware) |
+| Login rejected | Service | Warn, `event: auth.login` |
 | Repository/DB call failed | Service | Error |
 | Record created/deleted | Service | Info (audit) |
 | Built SQL / filter detail | Service | Debug |
@@ -103,12 +107,12 @@ Never log the email, name or other personal value when an id exists.
 **❌ Don't**
 - Give the repository a logger
 - Log again in the handler after the service already logged
-- Log 404s / validation / empty results at Error level
+- Log a 404, a duplicate, a failed validation or an empty result anywhere but the request line
 - Log passwords, tokens, or secrets
 - Build messages with `fmt.Sprintf` instead of zap fields
 
 **✅ Do**
-- Log once, in the layer that has the context to classify it
-- Warn for expected, Error for unexpected
+- Log an unexpected failure once, in the service, at Error
+- Return expected outcomes as typed errors and let the request line record them
 - Attach `event`, `actor_id`, entity ids (strings), `step`, and `utils.ErrField(err)`; never `zap.Error`
 - Capture full error server-side, return a safe error to the client

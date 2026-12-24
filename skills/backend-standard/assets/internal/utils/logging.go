@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"go.uber.org/zap"
 
+	"{module}/internal/database"
 	apperr "{module}/internal/errors"
 )
 
@@ -31,10 +32,18 @@ func Logger(ctx context.Context) *zap.Logger {
 	return zap.NewNop()
 }
 
-// ErrField is the contract's err object {type, message, code, status}. Use it instead of
+// ErrField is the contract's err object {type, message, code, status, constraint}. Use it instead of
 // zap.Error, whose key is "error" and whose value is a bare string. The text stays in the server
-// log; the client only ever gets the typed error's safe message.
+// log; the client only ever gets the typed error's safe message. A database error is described by
+// database.ErrInfo, because its own text can quote row values (an email in a duplicate key).
 func ErrField(err error) zap.Field {
+	if code, constraint, text, ok := database.ErrInfo(err); ok {
+		fields := []zap.Field{zap.String("type", "database"), zap.String("message", text), zap.String("code", code)}
+		if constraint != "" {
+			fields = append(fields, zap.String("constraint", constraint))
+		}
+		return zap.Dict("err", fields...)
+	}
 	fields := []zap.Field{zap.String("type", fmt.Sprintf("%T", err)), zap.String("message", err.Error())}
 	var ae *apperr.Error
 	var fe *fiber.Error
@@ -43,6 +52,9 @@ func ErrField(err error) zap.Field {
 		fields = append(fields, zap.Int("status", ae.Status()), zap.String("code", ae.Code()))
 	case errors.As(err, &fe):
 		fields = append(fields, zap.Int("status", fe.Code))
+		if fe.Code == fiber.StatusNotFound { // v2 puts the requested URL in this text
+			fields[1] = zap.String("message", "no such route")
+		}
 	}
 	return zap.Dict("err", fields...)
 }

@@ -19,8 +19,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
-	"github.com/gofiber/fiber/v3/middleware/requestid"
-	fiberutils "github.com/gofiber/utils/v2"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
@@ -58,10 +56,10 @@ func main() {
 
 	// Middleware order: request id and request logging outermost so every request gets its one
 	// line (a panic unwinds through an inner logger without one), then recovery.
-	app.Use(requestid.New(requestid.Config{Generator: fiberutils.UUIDv4})) // the contract wants a UUID; v3's default is not one
+	app.Use(middleware.RequestID())
 	app.Use(middleware.RequestLogger(logger))
 	app.Use(middleware.Recover())
-	app.Use(helmet.New())                                                                 // security headers; free
+	app.Use(helmet.New())                                                                  // security headers; free
 	app.Use(cors.New(cors.Config{AllowOrigins: strings.Split(cfg.CORSAllowOrigins, ",")})) // the SPA's origin(s)
 
 	app.Get("/health", func(c fiber.Ctx) error {
