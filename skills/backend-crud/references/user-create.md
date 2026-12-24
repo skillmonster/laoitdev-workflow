@@ -9,10 +9,12 @@ type CreateUserRequest struct {
     Username    string  `json:"username" validate:"required,min=3,max=50"`
     Email       string  `json:"email" validate:"required,email"`
     FullName    string  `json:"full_name" validate:"required,min=2,max=100"`
-    Password    string  `json:"password" validate:"required,min=8"`
+    Password    string  `json:"password" validate:"required,min=8,max=72"` // bcrypt reads at most 72 bytes
     PhoneNumber *string `json:"phone_number" validate:"omitempty,min=8,max=20"` // Optional - pointer
     Avatar      *string `json:"avatar" validate:"omitempty,url"`                // Optional - pointer
     Role        string  `json:"role" validate:"required,oneof=admin user"`
+
+    PasswordHash string `json:"-"` // set by the service, never read from the client
 }
 ```
 
@@ -56,32 +58,42 @@ func (s *UserService) Create(ctx context.Context, req *models.CreateUserRequest)
     // Check duplicate email
     existing, err := s.repo.GetByEmail(ctx, req.Email)
     if err != nil {
-        s.logger.Error("Failed to check email", zap.String("email", req.Email), utils.ErrField(err))
-        return nil, fmt.Errorf("failed to check email") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user create failed",
+            zap.String("event", "user.create"),
+            zap.String("step", "check_email"),
+            utils.ErrField(err))
+        return nil, errors.NewInternalError("failed to check email") // Generic message, no SQL details
     }
     if existing != nil {
-        return nil, errors.NewBusinessError(
-            "EMAIL_ALREADY_EXISTS",
-            "Email already exists",
-            fmt.Sprintf("email: %s", req.Email))
+        return nil, errors.EntityExists("User", "email") // 409
     }
 
     // Hash password
-    hashedPassword, _ := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+    hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+    if err != nil { // more than 72 bytes: max=72 counts characters, and a Lao one is 3 bytes
+        return nil, errors.NewBusinessError("password is too long")
+    }
     req.PasswordHash = string(hashedPassword)
 
     // Create user
     userID, err := s.repo.Create(ctx, req)
     if err != nil {
-        s.logger.Error("Failed to create user", zap.String("email", req.Email), utils.ErrField(err))
-        return nil, fmt.Errorf("failed to create user") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user create failed",
+            zap.String("event", "user.create"),
+            zap.String("step", "insert"),
+            utils.ErrField(err))
+        return nil, errors.NewInternalError("failed to create user") // Generic message, no SQL details
     }
 
     // Fetch created user
     user, err := s.repo.GetByID(ctx, userID)
     if err != nil {
-        s.logger.Error("Failed to fetch created user", zap.Int("user_id", userID), utils.ErrField(err))
-        return nil, fmt.Errorf("failed to fetch user") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user create failed",
+            zap.String("event", "user.create"),
+            zap.String("step", "fetch_created"),
+            utils.IDField("user_id", userID),
+            utils.ErrField(err))
+        return nil, errors.NewInternalError("failed to fetch user") // Generic message, no SQL details
     }
     return user, nil
 }
@@ -91,34 +103,21 @@ func (s *UserService) Create(ctx context.Context, req *models.CreateUserRequest)
 
 ```go
 func (h *UserHandler) CreateUser(c *fiber.Ctx) error {
-    // Extract context (if authenticated)
-    userID, err := utils.GetUserIDAsInt(c)
-    if err != nil {
-        return err // Already formatted
-    }
-
     var req models.CreateUserRequest
     if err := c.BodyParser(&req); err != nil {
         return errors.NewBusinessError("invalid request body") // 400: malformed JSON, written by ErrorHandler
     }
 
     if err := utils.ValidateRequest(h.validate, &req); err != nil {
-        // Expected client mistake — log at Warn (not Error) so you can see which fields failed.
-        h.logger.Warn("request validation failed",
-            zap.String("operation", "CreateUser"),
-            utils.ErrField(err))
-        return utils.HandleError(c, err)
+        return utils.HandleError(c, err) // 422; the request line logs it
     }
 
-    user, err := h.service.Create(c.Context(), &req)
+    user, err := h.service.Create(c.UserContext(), &req)
     if err != nil {
         return utils.HandleError(c, err)
     }
 
-    return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-        "message": "User created successfully",
-        "user":    user,  // Use specific entity name
-    })
+    return utils.FlatSuccessCreated(c, "User created successfully", "user", user)  // Use specific entity name
 }
 ```
 
@@ -150,23 +149,21 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 **Duplicate (409):**
 ```json
 {
-  "message": "Email already exists",
-  "code": "EMAIL_ALREADY_EXISTS",
-  "detail": "email: jane@example.com"
+  "message": "User with this email already exists",
+  "code": "CONFLICT"
 }
 ```
 
 **Validation Error (422):**
 ```json
 {
-  "message": "Validation failed",
+  "message": "validation failed",
   "code": "VALIDATION_FAILED",
   "errors": [
     {
       "field": "email",
       "tag": "email",
-      "message": "Email must be a valid email address",
-      "value": "invalid-email"
+      "message": "email must be a valid email address"
     }
   ]
 }
@@ -175,7 +172,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 ## Key Points
 
 - Required=values, Optional=pointers with `omitempty`
-- Validation: `utils.ValidateRequest()` → log failures at **Warn** (see missing fields) → `utils.HandleError()` (returns 422 with field errors)
+- Validation: `utils.ValidateRequest()` → `utils.HandleError()` (returns 422 with field errors; the request line logs it)
 - Errors: `utils.HandleError()` for all service errors
 - Check duplicates before create (409 if exists)
 - Return 201 with specific entity name

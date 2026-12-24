@@ -16,7 +16,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/helmet"
-	"github.com/gofiber/fiber/v2/middleware/requestid"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
@@ -55,7 +54,7 @@ func main() {
 
 	// Middleware order: request id and request logging outermost so every request gets its one
 	// line (a panic unwinds through an inner logger without one), then recovery.
-	app.Use(requestid.New())
+	app.Use(middleware.RequestID())
 	app.Use(middleware.RequestLogger(logger))
 	app.Use(middleware.Recover())
 	app.Use(helmet.New())                                              // security headers; free

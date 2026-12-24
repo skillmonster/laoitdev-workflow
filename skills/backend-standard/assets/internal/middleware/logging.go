@@ -9,7 +9,7 @@ import (
 	"{module}/internal/utils"
 )
 
-// RequestLogger binds a request logger (request_id from the requestid middleware, which must be
+// RequestLogger binds a request logger (request_id from the RequestID middleware, which must be
 // registered before this) into the context for handlers and services, then logs one line per
 // request after it completes: event http.request, the route pattern, status, duration_ms, actor_id,
 // path_id when the route has an :id, and err for every status >= 400 (the error handler receives

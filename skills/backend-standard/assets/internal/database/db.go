@@ -4,7 +4,10 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -50,4 +53,38 @@ func Connect(cfg *config.Config) (*sql.DB, error) {
 	}
 
 	return db, nil
+}
+
+// safeText lists the MySQL errors whose text names only schema or locks. The text of any other one
+// may quote a stored or submitted value ("Duplicate entry 'mali@example.com' for key ...").
+var safeText = map[uint16]bool{
+	1048: true, // column cannot be null
+	1054: true, // unknown column
+	1146: true, // table does not exist
+	1205: true, // lock wait timeout
+	1213: true, // deadlock
+	1364: true, // no default value
+	1406: true, // data too long for column
+	1451: true, // foreign key: parent row in use
+	1452: true, // foreign key: no parent row
+}
+
+// ErrInfo describes a driver error for the log without the row values its text can carry; ok is
+// false when err is not one. utils.ErrField is the caller.
+func ErrInfo(err error) (code, constraint, text string, ok bool) {
+	var me *mysql.MySQLError
+	if !errors.As(err, &me) {
+		return "", "", "", false
+	}
+	code = strconv.Itoa(int(me.Number))
+	text = "mysql error " + code
+	if safeText[me.Number] {
+		text = me.Message
+	}
+	if me.Number == 1062 { // the key name follows the value, so take the last match
+		if i := strings.LastIndex(me.Message, " for key '"); i >= 0 {
+			constraint = strings.TrimSuffix(me.Message[i+len(" for key '"):], "'")
+		}
+	}
+	return code, constraint, text, true
 }

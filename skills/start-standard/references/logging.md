@@ -27,8 +27,11 @@ Extend `redact` with the baseline paths of `structured-logging`. Pino ran in the
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 import { logger } from './lib/logger'
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
 const requestLogger = createMiddleware().server(async ({ request, next }) => {
-  const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID()
+  const inbound = request.headers.get('x-request-id') ?? ''
+  const requestId = UUID.test(inbound) ? inbound : crypto.randomUUID() // outside input: only a UUID is kept
   const started = Date.now()
   const log = logger.child({ request_id: requestId })
   try {

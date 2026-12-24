@@ -33,8 +33,9 @@ Fiber files from `assets/v3/` (same relative paths) instead of the copies in thi
 |---|---|---|
 | `assets/cmd/api/main.go` | `assets/v3/cmd/api/main.go` | Fiber app, logger + config + DB wiring, middleware order, route mount |
 | `assets/internal/config/config.go` | same file | `Config` struct + `Load()` from env with defaults |
-| `assets/internal/database/db.go` | same file | `Connect(cfg)` → `*sql.DB` with pool limits + ping (MySQL). Postgres: copy `db_postgres.go` as `db.go`, set `DB_PORT=5432` |
+| `assets/internal/database/db.go` | same file | `Connect(cfg)` → `*sql.DB` with pool limits + ping, `ErrInfo(err)` for `utils.ErrField` (MySQL). Postgres: copy `db_postgres.go` as `db.go` and `db_postgres_test.go` as `db_test.go`, set `DB_PORT=5432` |
 | `assets/internal/middleware/auth.go` | `assets/v3/internal/middleware/auth.go` | **stub** — replaced by the model `backend-auth` picks (JWT, session or OIDC), in its own task |
+| `assets/internal/middleware/request_id.go` | `assets/v3/internal/middleware/request_id.go` | `RequestID()`: keeps an inbound `X-Request-Id` only when it is a UUID (test beside it) |
 | `assets/internal/middleware/logging.go` | `assets/v3/internal/middleware/logging.go` | request logging: one line per request (`event: http.request`, route pattern, `status`, `duration_ms`, level by status), request logger with `request_id` into the context |
 | `assets/internal/middleware/recover.go` | `assets/v3/internal/middleware/recover.go` | panic recovery middleware (panic logged through `ErrField`) |
 | `assets/internal/utils/logging.go` | `assets/v3/internal/utils/logging.go` | `Logger(ctx)`, `WithLogger`, `ErrField`, `ActorField`: the `structured-logging` contract in zap |

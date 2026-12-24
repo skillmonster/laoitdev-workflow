@@ -5,7 +5,7 @@ The contract in `SKILL.md` is unchanged. The code lives in `start-standard` → 
 | Contract rule | On Start |
 |---|---|
 | One JSON line per request, after it finishes | A request middleware in `src/start.ts` wraps `next()`, then logs `event: 'http.request'`, `status`, `duration_ms` with a static message |
-| `request_id`: reuse or generate, echo, forward | The same middleware reads `x-request-id` or generates one and sets it on the response; the shared server API client (`start-server-functions`) forwards it to the Go API |
+| `request_id`: reuse or generate, echo, forward | The same middleware keeps an inbound `x-request-id` that is a UUID or generates one and sets it on the response; the shared server API client (`start-server-functions`) forwards it to the Go API |
 | Child logger once per request | The middleware calls `next({ context: { log, requestId } })`; server functions read `context.log` (no manual passing, no header re-read) |
 | `actor_id` after authentication | The auth middleware adds the user id to `context`; the request line reads it (not wired in the test project) |
 | Errors: `err` object, no stack, log once | The middleware logs `err: { type, message }` for a thrown error. Errors that Start handles itself print as plain text unless caught in `src/server.ts` *(docs, not run)* |

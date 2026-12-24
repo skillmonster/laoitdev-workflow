@@ -51,8 +51,8 @@ checklist in backend-standard.
    or the id from `RETURNING id` (Postgres).
 3. **Service** — `Create(ctx, req) (*Entity, error)`: **check duplicates first** (unique fields),
    then insert, then fetch and return the created entity.
-4. **Handler** — parse body → validate (log failures at **Warn** so you can see which fields the
-   client forgot) → call service → **201** with an entity-named key.
+4. **Handler** — parse body → validate (return the typed 422; the request line logs it) → call
+   service → **201** with an entity-named key.
 
 The duplicate check before insert is what turns a raw DB unique-constraint violation (which would
 leak schema) into a clean **409**. Fetching the entity after insert gives the client the full record
@@ -90,7 +90,7 @@ totals disagree with rows. See backend-mysql / backend-postgres.
    `RowsAffected()` — **0 = not found**.
 3. **Service** — **check exists first** (404 if not) → if a unique field changed, check duplicates
    (409) → update → fetch and return the updated entity.
-4. **Handler** — parse id + body → validate (log failures at **Warn**) → call service → **200**.
+4. **Handler** — parse id + body → validate → call service → **200**.
 
 Exists-first gives a real 404 instead of a silent no-op when the id is wrong.
 
@@ -148,8 +148,8 @@ When create and batch-create (or several variants) build the same column map, ex
 - [ ] DTO/model: required=value, optional=pointer, `json`+`db` tags
 - [ ] Constants for enums (no hardcoded strings)
 - [ ] Repository: Squirrel + `PlaceholderFormat(squirrel.Question)`, no logger
-- [ ] Service: typed errors, logs raw error / returns safe error
-- [ ] Handler: parse → validate (log failures at Warn — see the missing fields) → service → correct status → entity-named response
+- [ ] Service: typed errors; logs only unexpected errors, through `utils.Logger(ctx)` / returns safe error
+- [ ] Handler: parse → validate → service (passes `c.UserContext()`, logs nothing) → correct status → entity-named response
 - [ ] Context via `utils.GetUserID...`, not `c.Locals`
 - [ ] Route registered; transaction for multi-table writes
 

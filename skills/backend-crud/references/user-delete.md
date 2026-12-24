@@ -29,7 +29,7 @@ func (r *UserRepository) Delete(ctx context.Context, id int) error {
 
     rowsAffected, _ := result.RowsAffected()
     if rowsAffected == 0 {
-        return fmt.Errorf("user not found")  // Check affected rows
+        return sql.ErrNoRows // no such id
     }
 
     return nil
@@ -49,7 +49,7 @@ func (r *UserRepository) HardDelete(ctx context.Context, id int) error {
 
     rowsAffected, _ := result.RowsAffected()
     if rowsAffected == 0 {
-        return fmt.Errorf("user not found")
+        return sql.ErrNoRows
     }
 
     return nil
@@ -61,29 +61,32 @@ func (r *UserRepository) HardDelete(ctx context.Context, id int) error {
 ```go
 func (s *UserService) Delete(ctx context.Context, id int) error {
     // Check user exists
-    existing, err := s.repo.GetByID(ctx, id)
-    if err == sql.ErrNoRows {
-        return errors.EntityNotFound("User", strconv.Itoa(id))
+    _, err := s.repo.GetByID(ctx, id)
+    if stderrors.Is(err, sql.ErrNoRows) { // stderrors is the standard "errors" package
+        return errors.EntityNotFound("User", id)
     }
     if err != nil {
-        s.logger.Error("Failed to fetch user", zap.Int("id", id), utils.ErrField(err))
-        return fmt.Errorf("failed to fetch user") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user delete failed",
+            zap.String("event", "user.delete"),
+            zap.String("step", "fetch"),
+            utils.IDField("user_id", id),
+            utils.ErrField(err))
+        return errors.NewInternalError("failed to fetch user") // Generic message, no SQL details
     }
-
-    // Log audit trail
-    s.logger.Info("Deleting user",
-        zap.Int("id", id),
-        zap.String("username", existing.Username),
-        zap.String("email", existing.Email))
 
     // Soft delete
     err = s.repo.Delete(ctx, id)
     if err != nil {
-        s.logger.Error("Failed to delete user", zap.Int("id", id), utils.ErrField(err))
-        return fmt.Errorf("failed to delete user") // Generic message, no SQL details
+        utils.Logger(ctx).Error("user delete failed",
+            zap.String("event", "user.delete"),
+            zap.String("step", "soft_delete"),
+            utils.IDField("user_id", id),
+            utils.ErrField(err))
+        return errors.NewInternalError("failed to delete user") // Generic message, no SQL details
     }
 
-    s.logger.Info("User deleted successfully", zap.Int("id", id))
+    // One audit line, after it happened; actor_id is already on the request logger
+    utils.Logger(ctx).Info("user deleted", zap.String("event", "user.delete"), utils.IDField("user_id", id))
     return nil
 }
 ```
@@ -97,12 +100,12 @@ func (h *UserHandler) DeleteUser(c *fiber.Ctx) error {
         return err // typed 422 on field id, written by ErrorHandler
     }
 
-    err = h.service.Delete(c.Context(), id)
+    err = h.service.Delete(c.UserContext(), id)
     if err != nil {
         return utils.HandleError(c, err)
     }
 
-    return utils.FlatSuccess(c, "User deleted successfully", nil)  // No data field
+    return c.JSON(fiber.Map{"message": "User deleted successfully"})  // No data field
 }
 ```
 
@@ -122,9 +125,8 @@ curl -X DELETE -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/us
 **Not Found (404):**
 ```json
 {
-  "message": "User not found",
-  "code": "USER_NOT_FOUND",
-  "detail": "id: 999"
+  "message": "User 999 not found",
+  "code": "NOT_FOUND"
 }
 ```
 

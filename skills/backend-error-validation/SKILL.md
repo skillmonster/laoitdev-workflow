@@ -50,7 +50,7 @@ one**:
 ```go
 result, err := s.repo.Create(ctx, entity)
 if err != nil {
-    s.logger.Error("failed to create user", utils.ErrField(err)) // full detail, server-side
+    utils.Logger(ctx).Error("user create failed", zap.String("event", "user.create"), utils.ErrField(err)) // full detail, server-side
     return nil, errors.NewInternalError("failed to create user") // safe text, no %w
 }
 ```
@@ -64,7 +64,7 @@ if errors.Is(err, sql.ErrNoRows) {
     return nil, errors.EntityNotFound("User", id) // 404
 }
 if err != nil {
-    s.logger.Error("failed to fetch user", zap.Int("id", id), utils.ErrField(err))
+    utils.Logger(ctx).Error("user fetch failed", zap.String("event", "user.get"), utils.IDField("user_id", id), utils.ErrField(err))
     return nil, errors.NewInternalError("failed to fetch user") // 500
 }
 ```
