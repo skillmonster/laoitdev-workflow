@@ -266,6 +266,7 @@ couples features to each other. Rules:
 
 | Smell | Why it's wrong | Fix |
 |---|---|---|
+| Raw SQL string in a repository | Unchecked text, copied by the next query | Squirrel; `references/squirrel-recipes.md` |
 | SQL or Squirrel in a handler/service | DB access is the repository's job | Move to repository |
 | Business `if` / rule in a handler | Handlers only marshal HTTP | Move to service |
 | `c.JSON` / Fiber types in a service | Services know nothing about transport | Return data/error; let handler format |

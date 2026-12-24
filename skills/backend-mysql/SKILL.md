@@ -17,9 +17,14 @@ the repository layer — see backend-standard for why.
 
 ## Query builder: Squirrel
 
-Build every SELECT/INSERT/UPDATE/DELETE with Squirrel, and always set the placeholder format for
-MySQL. Forgetting `PlaceholderFormat` is the single most common cause of "argument mismatch" errors
-because Squirrel defaults to `$1`-style placeholders.
+Build every SELECT/INSERT/UPDATE/DELETE with Squirrel. Its default placeholder is the `?` MySQL wants; the samples
+set it explicitly so that a query copied to or from a Postgres project shows which one it uses.
+
+Raw SQL strings are not used, however short the query and whatever the neighbouring file does. Anything beyond a plain
+statement (upsert, lock, `EXISTS`, CTE, `INSERT ... SELECT`, many rows) has a tested recipe in
+`backend-standard` `references/squirrel-recipes.md`; that file also names the few cases where raw SQL is allowed, with
+`// raw sql: <reason>` above it. Before you finish, run `bash <plugin-root>/tools/check-raw-sql.sh <backend repo>`: it lists
+new or changed raw SQL, and each hit is a failure.
 
 ```go
 q := squirrel.Select("id", "name", "email").
@@ -149,7 +154,8 @@ implement `BeginTx` to accept those options.
 ## Common pitfalls
 
 **❌ Don't**
-- Forget `PlaceholderFormat(squirrel.Question)` — MySQL args break
+- Write a raw SQL string without `// raw sql: <reason>`, or a whole statement inside `squirrel.Expr`
+- Use `squirrel.Dollar` — MySQL does not know `$1`
 - `SELECT *` or `COUNT(*)`
 - String-concatenate user input into SQL
 - Filter/JOIN the SELECT but not the matching COUNT
