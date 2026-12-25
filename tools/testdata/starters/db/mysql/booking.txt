@@ -1,0 +1,4 @@
+
+func seatsLeft(ctx context.Context, db *sql.DB, event int, n *int) error {
+	return db.QueryRowContext(ctx, "SELECT seats_left FROM events WHERE id = ?", event).Scan(n)
+}

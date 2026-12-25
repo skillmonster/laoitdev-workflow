@@ -1,6 +1,8 @@
 # Scaffold task blocks
 
-Read this at step 3 of `project-scaffold`. Copy the blocks of the empty roles into `plan-scaffold.md`, then fill every `<...>`: absolute skill paths from the lookup, the repo path from `repos:`, the Fiber reference of Q1, the `backend-auth` reference of Q3, the theme skill of Q5 and its references. Frontend: copy only the section of Q9, "Frontend role (TanStack Start)" or "Frontend role (Next.js)"; never mix them. The fields are those of `plan-be` (backend) and `plan-fe` (frontend) task blocks; keep them all so `review-standards plan` and the agents read them as usual. `inputs:` is `00-brief.md` for every task.
+Read this at step 3 of `project-scaffold`. Copy the blocks of the empty roles into `plan-scaffold.md`, then fill every `<...>`: absolute skill paths from the lookup, the repo path from `repos:`, the framework and architecture references of Q1 (`<framework>` is `fiber-v3` or `echo-v5`, `<http>` is `http-fiber` or `http-echo` to match), the `backend-auth` reference of Q3, the theme skill of Q5 and its references. Frontend: copy only the section of Q9, "Frontend role (TanStack Start)" or "Frontend role (Next.js)"; never mix them. The fields are those of `plan-be` (backend) and `plan-fe` (frontend) task blocks; keep them all so `review-standards plan` and the agents read them as usual. `inputs:` is `00-brief.md` for every task.
+
+In BE-2 write out only the `files:` list of the chosen architecture, after the shared list, and drop the two labels.
 
 Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for its real request). Only BE-1 and FE-1 may run in parallel.
 
@@ -10,8 +12,8 @@ Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for its real request). Onl
 - task: BE-1. Scaffold: module, config, logger, database, errors, utils, middleware, app, /health, first migration
   agent: backend
   skills: <backend-standard>, <backend-logging>, <structured-logging>, <backend-mysql | backend-postgres>
-  references: <backend-standard/references/v2.md | v3.md>, <backend-standard/references/bootstrap.md>
-  files: <repo>/go.mod, <repo>/go.sum (every other file comes from `bash <plugin-root>/tools/scaffold-be.sh <repo> <module path> <v2|v3> <mysql|postgres>`, run first; it copies every starter, replaces {module} and prints the go mod init + go get line to run next)
+  references: <backend-standard/references/fiber-v3.md | echo-v5.md>, <backend-standard/references/arch-clean.md | arch-package.md>, <backend-standard/references/bootstrap.md>
+  files: <repo>/go.mod, <repo>/go.sum (every other file comes from `bash <plugin-root>/tools/scaffold-be.sh <repo> <module path> <fiber-v3|echo-v5> <mysql|postgres>`, run first; it copies every starter, replaces {module} and prints the go mod init + go get line to run next)
   touch: config.go: the env the app needs beyond the starter (none by default)
   read-also: none (the starters are the reference)
   reuse: use the starters as copied; none other
@@ -19,23 +21,26 @@ Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for its real request). Onl
   tests: none: starter files copied unchanged; /health proves the wiring
   review: no
   probe: yes (the app runs once against a database for its log lines)
-  done-when: verify passes (go build ./... && go vet ./... && go test ./...); go run golang.org/x/vuln/cmd/govulncheck@latest ./... run (a finding is an Open questions line, never an upgrade); go run ./cmd/api started and stopped inside the task with GET /health -> 200; one request line and one error line (a 401 from the Auth stub counts) pass the structured-logging checklist (request_id, err object, service, env, ISO time); graceful shutdown and the starter's HTTP and DB timeouts kept; Open questions lists "middleware.Auth is a stub until BE-2"
+  done-when: verify passes (go build ./... && go vet ./... && go test ./...); bash <plugin-root>/tools/check-framework.sh <repo> passes; go run golang.org/x/vuln/cmd/govulncheck@latest ./... run (a finding is an Open questions line, never an upgrade); go run ./cmd/api started and stopped inside the task with GET /health -> 200; one request line and one error line (a 401 from the Auth stub counts) pass the structured-logging checklist (request_id, err object, service, env, ISO time); graceful shutdown and the starter's HTTP and DB timeouts kept; Open questions lists "middleware.Auth is a stub until BE-2"
 ```
 
 ```markdown
 - task: BE-2. Auth: replace the stub with the <HS256 JWT | session token | OIDC> model, roles <Q4>
   agent: backend
   skills: <backend-standard>, <backend-auth>, <backend-error-validation>, <backend-request-response>, <backend-mysql | backend-postgres>
-  references: <backend-standard/references/v2.md | v3.md>, <backend-auth/references/jwt-hs256.md | session-db.md | oidc-jwks.md> (only the one the model picks)
-  files: <repo>/internal/models/auth.go, <repo>/internal/utils/auth_context.go, <repo>/internal/utils/<token helpers of the reference>, <repo>/internal/middleware/auth.go, <repo>/internal/middleware/roles.go, <repo>/internal/middleware/login_limit.go, <repo>/internal/repository/auth_repository.go, <repo>/internal/service/auth_service.go, <repo>/internal/handlers/auth_handler.go, <repo>/internal/routes.go, <repo>/internal/config/config.go, <repo>/cmd/api/main.go, <repo>/migrations/002_users.sql, <repo>/internal/handlers/auth_handler_test.go
-  touch: auth.go (middleware): stub replaced by the reference's Auth; 002_users.sql: users from models.Account (id, username unique, password_hash, role, active, timestamps); session model adds the sessions table of the reference; OIDC adds subject; a seed only when Q3 settled who creates the first user
+  references: <backend-standard/references/fiber-v3.md | echo-v5.md>, <backend-standard/references/arch-clean.md | arch-package.md>, <backend-auth/references/<model>.md>, <backend-auth/references/users-migration.md>, <backend-auth/references/<http>/shared.md>, <backend-auth/references/<http>/<model>.md> (<model> is jwt-hs256, session-db or oidc-jwks; only the one the model picks; on Postgres also <backend-auth/references/postgres.md>; for package also <backend-auth/references/arch-package.md>)
+  files: <the files of both lists that the model has; OIDC has no login_limit.go>
+    both architectures: <repo>/go.mod, <repo>/go.sum, <repo>/migrations/002_users.sql, <repo>/internal/utils/auth_context.go, <repo>/internal/utils/<token helpers of the reference>, <repo>/internal/middleware/auth.go, <repo>/internal/middleware/roles.go, <repo>/internal/middleware/login_limit.go, <repo>/internal/config/config.go, <repo>/cmd/api/main.go
+    clean: <repo>/internal/models/auth.go, <repo>/internal/repository/user_repository.go, <repo>/internal/service/auth_service.go, <repo>/internal/handlers/auth_handler.go, <repo>/internal/routes.go, <repo>/internal/handlers/auth_server_test.go, <repo>/internal/handlers/auth_handler_test.go, <repo>/internal/repository/user_repository_integration_test.go (new folders internal/models, internal/repository, internal/service, internal/handlers: layout of arch-clean.md)
+    package: <repo>/internal/auth/auth.go, <repo>/internal/auth/service.go, <repo>/internal/auth/sql.go, <repo>/internal/server/server.go, <repo>/internal/server/auth.go, <repo>/internal/server/auth_server_test.go, <repo>/internal/server/auth_test.go, <repo>/internal/auth/service_integration_test.go (new folders internal/auth, internal/server: layout of arch-package.md)
+  touch: auth.go (middleware): stub replaced by the reference's Auth; go.mod: new: <golang.org/x/crypto and the modules the model's reference names>; 002_users.sql: ALTER TABLE on the starter's users, as users-migration.md says, plus the sessions table of the session model; the seeded user only when Q3 settled who it is (username, e-mail, full name)
   read-also: <repo>/internal/utils/context.go, <repo>/internal/utils/errors.go, <repo>/internal/errors/errors.go
   reuse: use GetUserIDAsInt (utils/context.go); use Unauthorized, Forbidden, TooManyRequests (internal/errors); none other
   inputs: 00-brief.md
-  tests: <repo>/internal/handlers/auth_handler_test.go: the eight checks of backend-auth section 6 (the reference's test file)
+  tests: <the auth test file above>: the eight checks of backend-auth section 6 (the reference's test file); <the integration test above>: the SQL against the real engine, an inactive account included
   review: yes (security)
-  probe: no
-  done-when: verify passes with those tests; curl GET /api/v1/auth/profile without a token -> 401 {message, code}; the login limiter answers 429 on the 11th attempt in a minute (a test); the Standards check items of backend-auth section 7 pass; with a seeded user login -> 200 with session.token, else "not checked: no user"
+  probe: yes (migration)
+  done-when: verify passes with those tests; the integration test passes on a throwaway database with 001 and 002 applied; curl GET /api/v1/auth/profile without a token -> 401 {message, code}; the login limiter answers 429 on the 11th attempt in a minute (a test); the Standards check items of backend-auth section 7 pass (no contract exists yet, so its last item is n/a); bash <plugin-root>/tools/check-raw-sql.sh <repo> prints OK (without git, pass the changed files after the repo); with a seeded user login -> 200 with session.token, else "not checked: no user"
 ```
 
 ## Frontend role (TanStack Start)

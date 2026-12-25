@@ -61,7 +61,7 @@ The three signals join only when these match exactly.
 | Status | `status` | `http_response_status_code` | `http.response.status_code` |
 | Trace | `trace_id` | none | trace id |
 
-A route is always the pattern (`/api/v1/items/:id`), never the resolved URL. An unmatched one is `/` or its group.
+A route is always the pattern (`/api/v1/items/:id`), never the resolved URL. An unmatched one is `/` or its group (Echo: empty, or the group with `/*`).
 
 ## Logs
 
@@ -111,7 +111,7 @@ These hold for every signal. A failed item blocks the task.
 **What comes in**
 
 - An inbound `x-request-id` is accepted only when it is a UUID; otherwise a new one is made
-  (`middleware.RequestID` in the starter; Fiber's own middleware does not check).
+  (`middleware.RequestID` in the starter; the frameworks' own middleware does not check).
 - A public API starts a new trace and ignores `traceparent` from the internet. Only internal services
   continue one. Never send `traceparent` to a third party.
 
@@ -177,7 +177,7 @@ The error the user sees shows its `request_id`, so support can start at step 1.
 Read only the ones for the signals on the line:
 
 - `references/logs.md`: starting the stack, container labels, alerts (always)
-- `references/metrics.md`: the Fiber middleware (v2 and v3), the internal port, Prometheus
-- `references/tracing.md`: the OTel SDK, Fiber, database and HTTP client wiring, Alloy sampling, Tempo
+- `references/metrics.md`: the middleware, the internal port, Prometheus
+- `references/tracing.md`: the OTel SDK, middleware, database and HTTP client wiring, Alloy sampling, Tempo
 - `references/debug.md`: real log lines, a trace and a metric of one failure, and more queries (read it when debugging)
 - `assets/stack/`: the Compose stack, data sources, dashboard and alerts; `assets/go/`: the Go files

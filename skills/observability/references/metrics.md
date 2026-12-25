@@ -1,7 +1,7 @@
-# Metrics: Fiber to Prometheus
+# Metrics: Go API to Prometheus
 
-1. Copy the middleware and replace `{module}`: Fiber v2 `assets/go/internal/middleware/metrics.go`, Fiber v3
-   `assets/go/v3/internal/middleware/metrics.go`. `go get github.com/prometheus/client_golang`.
+1. Copy `assets/go/<framework>/internal/middleware/metrics.go` and replace `{module}`; `<framework>` is `fiber-v2`,
+   `fiber-v3` or `echo-v5`, the name `backend-standard` reads from `go.mod`. `go get github.com/prometheus/client_golang`.
 2. In `main.go`, register it after the request logger:
 
 ```go
@@ -10,7 +10,7 @@ app.Use(middleware.Metrics(prometheus.DefaultRegisterer))
 app.Use(middleware.Recover())
 ```
 
-3. Serve `/metrics` on its own port, before `app.Listen`. Never on the public app: it lists every route and its traffic.
+3. Serve `/metrics` on its own port, before the server starts. Never on the public app: it lists every route and its traffic.
 
 ```go
 go func() {

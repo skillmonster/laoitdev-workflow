@@ -98,7 +98,7 @@ func (r *PaymentRepository) replay(ctx context.Context, userID int, key, hash st
 }
 ```
 
-PostgreSQL (backend-postgres): `BIGINT`, `TEXT` and `TIMESTAMPTZ` columns; `squirrel.Dollar`; `RETURNING id` instead of `LastInsertId()`; duplicate is `*pgconn.PgError` code `23505`; `BeginTx(ctx, nil)`.
+PostgreSQL (backend-postgres): `BIGINT`, `TEXT` and `TIMESTAMPTZ` columns, `psql` with Dollar, `pgx.BeginFunc`. Insert the key with `Suffix("ON CONFLICT DO NOTHING")`: the second request still waits for the first, then `tag.RowsAffected() == 0` means "repeat", so read the stored row in the same transaction. A unique violation instead would abort the transaction. The business insert ends in `RETURNING id`.
 
 ## Service
 Hash the decoded request, not the raw body, so spacing and field order do not matter. The operation name keeps one key from matching across endpoints.
@@ -120,12 +120,7 @@ if errors.Is(err, repository.ErrKeyReused) {
 Then fetch by `id` and return it, the same as any create.
 
 ## Handler
-```go
-key := c.Get("Idempotency-Key") // same call on Fiber v2 and v3
-if len(key) < 8 || len(key) > 128 {
-    return apperr.NewBusinessError("Idempotency-Key header is required (8-128 characters)")
-}
-```
+Read the `Idempotency-Key` header, refuse one outside 8 to 128 characters with a 400, and pass it to the service: see "Idempotency-Key" in `http-fiber.md` or `http-echo.md`.
 
 ## Outside the database
 A call to a payment gateway or another service cannot roll back with the transaction. Save a `pending` record under the key first, commit, call the service with the same key, then store the result; a retry that finds `pending` asks the service for the status and does not charge again.

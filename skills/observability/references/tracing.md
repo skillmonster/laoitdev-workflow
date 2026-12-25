@@ -2,17 +2,18 @@
 
 ## Files
 
-Copy and replace `{module}`:
+Copy and replace `{module}`; `<framework>` is `fiber-v2`, `fiber-v3` or `echo-v5`, the name `backend-standard` reads from `go.mod`:
 
 | From `assets/go/` | To | Provides |
 |---|---|---|
-| `internal/observability/tracing.go` | same path | `StartTracing`, `TraceField`, `Transport` |
-| `internal/database/tracing.go` | same path | `openTraced` |
-| `internal/middleware/tracing.go` (v3: `v3/internal/middleware/tracing.go`) | `internal/middleware/tracing.go` | `Tracing(internal bool)` |
+| `common/internal/observability/tracing.go` | `internal/observability/tracing.go` | `StartTracing`, `TraceField`, `Transport` |
+| `common/internal/database/tracing.go` | `internal/database/tracing.go` | `openTraced` (MySQL, or an existing Postgres project on `database/sql`) |
+| `common/internal/database/tracing_postgres.go` | `internal/database/tracing.go` | `queryTracer` (pgx) |
+| `<framework>/internal/middleware/tracing.go` | `internal/middleware/tracing.go` | `Tracing(internal bool)` |
 
-`go get github.com/XSAM/otelsql go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp`
+`go get go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp`
 
-The middleware is ours on purpose: the stock Fiber one records the query string and client address.
+The middleware is ours on purpose: the stock Fiber one records the query string and client address (Echo's was not checked).
 
 ## Wiring
 
@@ -38,13 +39,10 @@ app.Use(middleware.Tracing(false)) // true only for an API that nothing but our 
 app.Use(middleware.RequestLogger(logger))
 ```
 
-`middleware/logging.go`, one more field on the request logger (v3: `requestid.FromContext(c)` and `c.Context()`):
+`middleware/logging.go`: add one more field, `observability.TraceField(ctx)`, to the `logger.With(...)` that builds the request
+logger. `ctx` is the request context that the next line of that file already reads.
 
-```go
-log := logger.With(zap.String("request_id", rid), observability.TraceField(c.UserContext()))
-```
-
-`database/db.go`: `sql.Open(` becomes `openTraced(`.
+`database/db.go`: `sql.Open(` becomes `openTraced(` (add `go get github.com/XSAM/otelsql`). On pgx, before `pgxpool.NewWithConfig`: `pc.ConnConfig.Tracer = queryTracer{}`.
 
 An HTTP client: `&http.Client{Timeout: 10 * time.Second, Transport: observability.Transport{Internal: true}}`. Leave
 `Internal` out for a third party.

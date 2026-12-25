@@ -1,7 +1,7 @@
 ---
 name: backend-request-response
 description: >-
-  DTO and payload conventions for Go + Fiber APIs — request/response struct design, values vs
+  DTO and payload conventions for Go APIs (Fiber or Echo) — request/response struct design, values vs
   pointers for required/optional fields, json+db tags, nested related objects instead of bare FK
   ids, custom string types for enums/constants, and the response helpers for single/list/array
   payloads. Use this whenever you design or review an API request or response, name a DTO, decide a
@@ -17,11 +17,20 @@ expectations all fall into line; get them wrong and every layer downstream compe
 most of the work: **values vs pointers encodes required vs optional**, and **responses name their
 entity and nest their relations** instead of leaking raw ids.
 
-## JSON naming convention: camelCase
+## JSON naming: one convention per project
 
-All API request and response JSON fields MUST use **camelCase** naming convention.
+The first of these that answers decides, for JSON fields, query parameters and path tags alike:
 
-- `json:"fieldName"` — camelCase for the API field name
+1. `conventions:` in `AGENTS.md`
+2. the endpoints the project already has
+3. neither: **camelCase**
+
+Never mix two in one API. The samples below use camelCase; those of `backend-crud` and `backend-auth` use snake_case. Rename
+the tags of whichever you copy. Two names in the starter are fixed until the project changes them: the query parameters
+`page` and `page_size`, and the camelCase `pageSize` and `totalPages` of `PageMeta`. In a snake_case project the first task
+with a list changes the tags of `PageMeta` (`internal/utils/pagination.go`), and the contract says so.
+
+- `json:"fieldName"` — the API field name
 - `db:"column_name"` — snake_case for the database column name (matches DB schema)
 
 ```go
@@ -35,9 +44,6 @@ type User struct {
 }
 ```
 
-This keeps the API consistent with JavaScript/TypeScript conventions (camelCase) while matching
-database column naming conventions (snake_case).
-
 ## Where DTOs and entities live
 
 All request DTOs, the entity struct, response DTOs, and constants for an entity belong in one file:
@@ -45,6 +51,9 @@ All request DTOs, the entity struct, response DTOs, and constants for an entity 
 ```
 internal/models/{entity}.go   ← e.g. internal/models/user.go
 ```
+
+With `Architecture: package` there is no `models/`: these types live in the feature's own package
+(`backend-standard` `references/arch-package.md`).
 
 One file per entity — `CreateUserRequest`, `UpdateUserRequest`, `User`, `UserStatus` constants, and
 any `UserResponse` structs all live together. This keeps the full data contract for an entity in one
@@ -60,7 +69,6 @@ Name them `{Action}{Entity}Request` — `CreateUserRequest`, `UpdateUserRequest`
   "absent" from "present but zero" — a required field can never be nil, an optional one distinguishes
   "not sent" from `""` or `0`.
 - The id for an update lives in the **URL**, not the body.
-- **ALL JSON field names MUST be camelCase**
 
 ```go
 type CreateUserRequest struct {
@@ -85,26 +93,21 @@ second row is wrong), the contract lists a required `Idempotency-Key` request he
 The body is not the only input. Query strings and path ids are bound into a DTO and validated
 before the service call, the same way as a body.
 
-- **Bind into a DTO, then validate.** Fiber v3: `c.Bind().Query(&q)` with `query:"pageSize"` tags,
-  `c.Bind().URI(&p)` with `uri:"id"` tags. Fiber v2: `c.QueryParser`, `c.ParamsParser` (tag
-  `params`); see the Fiber reference that `backend-standard` selects. Put `validate` tags on the same
-  struct and call `utils.ValidateRequest`.
+- **Bind into a DTO, then validate.** Put `validate` tags on the same struct and call
+  `utils.ValidateRequest`. Query fields use the tag `query` everywhere. The path tag and the bind calls
+  belong to the framework: `uri` on Fiber v3, `params` on Fiber v2, `param` on Echo (section "Binding" of the
+  reference that `backend-standard` selects).
 
 ```go
-type ListUsersQuery struct {
-    Page     int    `query:"page"     validate:"omitempty,min=1"`
-    PageSize int    `query:"pageSize" validate:"omitempty,min=1,max=100"`
-    Keyword  string `query:"keyword"  validate:"omitempty,max=100"`
-}
-
-type UserURI struct {
-    ID int `uri:"id" validate:"required,min=1"`
+type ListUsersQuery struct { // page and page_size: utils.ParsePagination
+    Status string `query:"status" validate:"omitempty,oneof=active inactive"`
+    Search string `query:"search" validate:"omitempty,max=100"`
 }
 ```
 
-- **camelCase everywhere.** `query` and `uri` tag names follow the same camelCase rule as `json`.
-  The shared validator reports `errors[].field` from the tag name, so its `RegisterTagNameFunc`
-  must try `json`, then `query`, then `uri`.
+- **One naming.** `query` and path tag names follow the same convention as `json`.
+  The shared validator reports `errors[].field` from the tag name; the starter's `fieldName` knows
+  every binding tag of the three frameworks.
 - **No local wrappers.** Do not write a `strconv.Atoi` wrapper per handler or per entity. A bare
   id with an upper limit uses the shared `utils.PathID(raw, max)`; everything else goes through a DTO.
 - **Missing vs `null` (PATCH).** A plain struct cannot tell "key absent" from `null`. Use the shared
@@ -140,7 +143,7 @@ type UpdateUserRequest struct {
 
 The entity struct (what the repository scans into and the service returns) carries **both** tags:
 
-- `json:"camelCase"` — the API field name (MUST be camelCase)
+- `json:"..."` — the API field name, in the project's convention
 - `db:"column_name"` — **required**, must match the DB column exactly (snake_case), or scans silently break.
 
 ```go
@@ -176,7 +179,6 @@ forces the client into a second lookup; `{"category": {"id": 3, "name": "..."}}`
   when the joined row is present.
 - Keep nesting shallow (2–3 levels). Deep trees are hard to scan and usually signal a missing
   endpoint.
-- **ALL nested object fields MUST use camelCase**
 
 The repository scanning pattern for nested objects — scan into intermediates, then build — lives in
 **backend-crud**, because it's tied to the query.
@@ -214,11 +216,11 @@ const (
 
 - **Validation** — `oneof=active inactive` in the tag.
 - **DB** — stored as the string value (pairs with a MySQL `ENUM`, or a Postgres `TEXT` + `CHECK`; see backend-mysql / backend-postgres).
-- **JSON** — serialized as the string (camelCase field names, string values remain lowercase).
+- **JSON** — serialized as the string (string values stay lowercase).
 - **When** — any fixed set of values (status, type, role, kind). If you're about to type the same
   literal string in two files, make it a constant.
 
-## Complete example: camelCase throughout
+## Complete example
 
 ```go
 // internal/models/user.go
@@ -254,7 +256,7 @@ const (
 ## Pitfalls
 
 **❌ Don't**
-- Use snake_case in JSON field names — MUST be camelCase
+- Mix two naming conventions in one API
 - Pointer for a required field, or value for a nullable one
 - Missing `db` tags (scans break) or missing `json` tags
 - Return a bare FK id when the client needs the related object
@@ -265,10 +267,10 @@ const (
 - Parse raw JSON by hand in every handler, or add a per-entity `strconv.Atoi` wrapper
 
 **✅ Do**
-- **ALL JSON fields MUST use camelCase** (`json:"firstName"`, `json:"phoneNumber"`)
+- JSON, query and path names in the project's one convention
 - **DB tags MUST use snake_case** (`db:"first_name"`, `db:"phone_number"`)
 - Value = required, pointer = optional/nullable — everywhere, consistently
-- Both `json` (camelCase) and `db` (snake_case) tags on entity fields
+- Both `json` and `db` (snake_case) tags on entity fields
 - Nested objects for relations (value+INNER for required, pointer+LEFT for optional)
 - Entity-named response keys, singular vs plural
 - Custom types + `const` for every fixed value set

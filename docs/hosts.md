@@ -131,3 +131,23 @@ New: `plan-design`, `team-status`, `skills/agent-workflow/references/team.md`, `
 | Codex, Cursor | **not run** |
 
 Known limits: `approved-by` and `owner` are records, not access control. The status page is a snapshot that must be published again after a change.
+
+## Fiber and Echo, clean and package (after v0.10.1, 2026-12-25)
+
+New: `backend-standard` routes by framework (`fiber-v2`, `fiber-v3`, `echo-v5`, from `go.mod`) and by `Architecture:` (`clean`, `package`, from `AGENTS.md`); HTTP samples are in `http-fiber` and `http-echo` files; `tools/check-framework.sh`, `tools/test-starters.sh`.
+
+| Check | Result |
+|---|---|
+| `tools/test-starters.sh`: starters, auth listings in three models, CRUD and upload handlers, the package example, observability files; build, vet, gofmt and tests on Fiber v2.52.16, Fiber v3.8.0, Echo v5.5.0 (Go 1.26.11) | run: pass |
+| The three starters against MySQL 8.4: `/health`, 401 and 200 on `/api/v1/ping`, 404 body, CORS preflight, 5 MB body, SIGTERM | run: same answers; on Fiber v2 the 5 MB request ends in a closed connection instead of a readable 413 |
+| `references/echo-v5.md` and the Echo starter against 17 pages of echo.labstack.com, the changelog up to v5.5.0 and the v5.5.0 source | run: four gaps found and fixed (stale headers on an error answer, 413 and 415 turned into 400, a zero status code, trusted scheme behind a public proxy) |
+| `tools/test-starters.sh --db`: SQL of the auth models, the `package` example and the Postgres CRUD repository on MySQL 8.4 and PostgreSQL 17; the pgx reference (COPY, batch, arrays, ranges, LISTEN) | run: pass |
+| `backend-crud` `service.md` with `mysql.md` and `postgres.md` on MySQL 8.4 and PostgreSQL 17: duplicates, soft delete, an update that changes nothing, paging | run: pass |
+| `tools/check-links.py`: every `.md` file named in a skill or agent exists | run: pass (now part of `check-plugin.sh`) |
+| pgx starter: `/health`, SIGTERM, database down, silent database; PgBouncer 1.26.2 in transaction mode | run: pass; PgBouncer refuses `statement_timeout`, as `references/pgx.md` says |
+| pgx spans in Tempo | **not run** (unit test of the tracer only) |
+| `backend-auth` in the `package` layout: the renames of its `references/arch-package.md`, session model, applied by `tools/test-starters.sh` on every framework and both databases | run: pass; the JWT and OIDC models in `package` **not run** |
+| Dry run 2026-12-25: fresh Sonnet agents followed the skill files (read by path, not through the installed plugin) of `project-scaffold`, `plan-be` and `backend` on an empty Echo v5 + `package` + PostgreSQL project: session login and 7 endpoints of an asset loan feature | run: builds, 45 integration checks pass, one winner when many borrow at once; 72 notes, the 11 most important fixed afterwards |
+| The same dry run repeated with the fixed skills; an agent on Fiber, `clean` or MySQL; `/review-standards code` on such a project | **not run** |
+| "Check, then write" of `squirrel-recipes.md` | run on PostgreSQL 17 in the dry run (borrow against delete); **not run** on MySQL |
+| The `go-samples` job in GitHub Actions | **not run** |

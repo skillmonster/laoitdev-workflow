@@ -50,7 +50,7 @@ Do not write application code. The output is a plan file only. Never include bac
 - task: <title>
   agent: frontend
   skills: <absolute SKILL.md paths; the agent reads each in full>
-  references: <absolute paths from Project type: design system folder, prototype folder, feature reference file (a Figma link is written as url + node id), plus the reference files of the listed skills that the task needs (for example `references/bootstrap.md`); `none` only when all three are none and no skill reference is needed>
+  references: <absolute paths from Project type: design system folder, prototype folder, feature reference file (a Figma link is written as url + node id), plus the reference files of the listed skills that the task needs (for example `tanstack-form` `references/bootstrap.md`); `none` only when all three are none and no skill reference is needed>
   files: <exact paths to create or modify>
   touch: <per file: the component, hook or type names to change with an approximate line range, `new: <name>` for an addition, or `whole file: <reason>`; names only, one short entry per file (about 200 characters per file entry, not per task); i18n keys as a group (`keys: suppliers.list.*`), never a key list, since earlier tasks add keys and the list goes stale: behaviour, layout, colors, copy and test cases belong to `01-design.md`, `02-contract.md` and the `tests:` line, never in `touch:`>
   read-also: <paths or names to read but not edit (nearest similar feature, shared components, reuse hits), or none>

@@ -1,7 +1,7 @@
 ---
 name: backend-postgres
 description: >-
-  PostgreSQL + SQL conventions for Go backends on Squirrel and pgx through database/sql: $1 placeholders, INSERT ... RETURNING, schema design (identity or uuid keys, text, timestamptz vs date, jsonb, CHECK over ENUM), indexes (FK, partial, GIN), transactional migrations, row locks, mapping Postgres error codes. Use it whenever you write or review database code, design a table or migration, build a query, add an index, pick a column type or wire a transaction, even when the user only says "add a table", "write this query", "why is this slow" or shows a .sql file. Use it instead of backend-mysql when AGENTS.md says Database: postgres or go.mod requires github.com/jackc/pgx.
+  PostgreSQL + SQL conventions for Go backends on Squirrel and pgx (pgxpool; existing projects on database/sql keep it): $1 placeholders, INSERT ... RETURNING, COPY, arrays, LISTEN/NOTIFY, schema design (identity or uuid keys, text, timestamptz vs date, jsonb, CHECK over ENUM), indexes (FK, partial, GIN), transactional migrations, row locks, mapping Postgres error codes. Use it whenever you write or review database code, design a table or migration, build a query, add an index, pick a column type or wire a transaction, even when the user only says "add a table", "write this query", "why is this slow" or shows a .sql file. Use it instead of backend-mysql when AGENTS.md says Database: postgres or go.mod requires github.com/jackc/pgx.
 ---
 
 # Backend PostgreSQL & SQL
@@ -14,17 +14,33 @@ This is the Postgres sibling of backend-mysql. The layering, DTO and error rules
 backend skills stay the same; only the parts below change. The places where habits from MySQL break
 are marked **(differs from MySQL)**.
 
-## Driver and connection
+## Driver
 
-Use pgx through `database/sql` (`github.com/jackc/pgx/v5/stdlib`, driver name `"pgx"`). That keeps
-`*sql.DB`, `QueryContext`, `BeginTx` and `RowsAffected()` exactly as the sibling skills show, so
-backend-crud samples work unchanged apart from the points in this file. The starter file is
-`backend-standard/assets/internal/database/db_postgres.go`.
+A new project uses pgx directly: `*pgxpool.Pool` from `github.com/jackc/pgx/v5/pgxpool`. An existing project keeps what it
+has. Look once, before you write a query:
 
-- Build the DSN with `net/url` so passwords with special characters are escaped.
-- Set `timezone=UTC` on the connection so `timestamptz` values come back in UTC.
-- `sslmode=disable` is fine locally; use `require` (or stricter) against shared or production
-  databases — make it a config value, not a constant.
+| The repo has | Use |
+|---|---|
+| `pgxpool` or `pgx.Tx`, or no database code yet | pgx, as this file shows |
+| `github.com/jackc/pgx/v5/stdlib` and `*sql.DB` | `database/sql`: apply "Existing project on `database/sql`" at the end of this file, and do not add a pool beside it |
+
+Never both in one module: two pools share no transaction and double the connections. `*sql.DB`, `sql.Null*` and
+`pgx/v5/stdlib` do not belong in a pgx project. `sql.ErrNoRows` does: `pgx.ErrNoRows` matches it, so services stay the
+same on every engine.
+
+| Need | Read |
+|---|---|
+| A repository to copy | `backend-crud` `references/postgres.md`, behind the service of its `service.md`; login: `backend-auth` `references/postgres.md` |
+| `Architecture: package` | `references/arch-package.md` |
+| Many rows, arrays, ranges, retries, `LISTEN`/`NOTIFY`, PgBouncer | `references/pgx.md` |
+
+- pgx **v5.14.0 or newer**: older ones have three known security problems (`sslmode=verify-ca` without a root
+  certificate, the simple protocol, very large `CopyFrom` values). Do not use `Connect2` or `pgxpool.New2` yet: their
+  API is not covered by semantic versioning.
+- The starter's `Connect` (`backend-standard/assets/common/internal/database/db_postgres.go`) sets the connect timeout,
+  `statement_timeout`, UTC and the pool size. Keep all four. Pass the request's `ctx` to every call.
+- `sslmode=disable` is fine locally; use `verify-full` against a production database, or `require` when its certificate
+  cannot be checked. It is a config value, not a constant.
 
 ## Query builder: Squirrel
 
@@ -50,7 +66,8 @@ sqlStr, args, err := q.ToSql()
 if err != nil {
     return nil, fmt.Errorf("build query: %w", err)
 }
-rows, err := r.db.QueryContext(ctx, sqlStr, args...)
+rows, _ := r.db.Query(ctx, sqlStr, args...) // CollectRows returns this error and closes rows
+users, err := pgx.CollectRows(rows, pgx.RowToStructByName[models.UserRow]) // by db tag; [] when empty
 ```
 
 - **INSERT** **(differs from MySQL)** — Postgres has no `LastInsertId()`. Ask for the generated
@@ -67,14 +84,14 @@ rows, err := r.db.QueryContext(ctx, sqlStr, args...)
   }
   var id int64
   var createdAt time.Time
-  if err := r.db.QueryRowContext(ctx, sqlStr, args...).Scan(&id, &createdAt); err != nil {
+  if err := r.db.QueryRow(ctx, sqlStr, args...).Scan(&id, &createdAt); err != nil {
       return 0, fmt.Errorf("create user: %w", err)
   }
   ```
 
 - **UPDATE** — `psql.Update("t").Set(...).Where(squirrel.Eq{"id": id})`, then check
-  `result.RowsAffected()` — **0 rows means the record was not found**. When the caller needs the new
-  row, use `Suffix("RETURNING ...")` with `QueryRowContext` instead and treat `sql.ErrNoRows` as
+  `tag.RowsAffected()` — **0 rows means the record was not found**. When the caller needs the new
+  row, use `Suffix("RETURNING ...")` with `QueryRow` instead and treat `pgx.ErrNoRows` as
   not found. There is no `ON UPDATE CURRENT_TIMESTAMP` **(differs from MySQL)**: set
   `updated_at` yourself, `Set("updated_at", squirrel.Expr("now()"))`.
 - **DELETE** — `psql.Delete("t").Where(...)`, likewise check `RowsAffected()`.
@@ -87,8 +104,8 @@ rows, err := r.db.QueryContext(ctx, sqlStr, args...)
 | Filter | Squirrel |
 |---|---|
 | Exact match | `squirrel.Eq{"col": v}` |
-| IN list | `squirrel.Eq{"col": slice}` (expands to `IN ($1,$2,…)`) |
-| Case-insensitive search **(differs from MySQL)** | `squirrel.ILike{"col": "%" + v + "%"}` — `LIKE` is case-sensitive in Postgres |
+| IN list | `squirrel.Eq{"col": slice}` (expands to `IN ($1,$2,…)`), or `Where("col = ANY(?)", slice)` for a long list |
+| Case-insensitive search **(differs from MySQL)** | `squirrel.ILike{"col": utils.LikeContains(v)}` (escapes `%` and `_`) — `LIKE` is case-sensitive in Postgres |
 | Date range | `squirrel.GtOrEq{...}` / `squirrel.Lt{...}` |
 | jsonb contains | `squirrel.Expr("data @> ?", jsonBytes)` (Squirrel rewrites `?` to `$n`) |
 
@@ -127,7 +144,7 @@ pattern.
 | String | `TEXT`, with `CHECK (char_length(col) <= n)` when there is a real limit **(differs from MySQL)** |
 | Money | `NUMERIC(15,2)` — never float |
 | Boolean | `BOOLEAN` |
-| Moment in time | `TIMESTAMPTZ NOT NULL DEFAULT now()` — stored as UTC; never plain `TIMESTAMP` |
+| Moment in time | `TIMESTAMPTZ NOT NULL DEFAULT now()` — stored as UTC; never plain `TIMESTAMP`. The starter's `Connect` makes pgx scan it as UTC; without that it comes back in the server's zone and the JSON says `+07:00` |
 | Calendar date (no time) | `DATE` — due dates, birthdays, sprint start/end; never a timestamp at midnight |
 | Fixed value set | `TEXT` + `CHECK (col IN ('a','b'))`, mirrored by a Go custom type (see backend-request-response) **(differs from MySQL)** |
 | Semi-structured data | `JSONB` (never `JSON`) |
@@ -139,10 +156,10 @@ pattern.
   filter, join or constrain on regularly belongs in a real column; validate jsonb content in the
   service before writing it.
 - Nullable column ⇒ pointer field in the Go model. Keep this alignment tight; it's what makes scans
-  and JSON output correct. Scan `JSONB` into `[]byte` / `json.RawMessage` (or a type implementing
-  `sql.Scanner`) and unmarshal in the repository.
+  and JSON output correct. Scan `JSONB` straight into a struct, a map or
+  `json.RawMessage`.
 - Avoid array columns for relations — use a join table so the relation has foreign keys and
-  indexes. (Scanning Postgres arrays through `database/sql` also needs extra types.)
+  indexes. An array is fine for plain values that belong to the row (tags, days of the week).
 - Name columns meaningfully: `created_at`, not `ca`.
 
 **Indexes**
@@ -191,22 +208,16 @@ COMMIT;
 ## Transactions
 
 Any operation that writes to more than one table (or that reads-then-writes and must stay
-consistent) runs in a transaction. Acquire, defer the rollback immediately, commit at the end — the
-deferred rollback is a no-op after a successful commit, so it only fires on the error paths:
+consistent) runs in a transaction. `pgx.BeginFunc` commits when the function returns nil and rolls back otherwise:
 
 ```go
-tx, err := r.db.BeginTx(ctx, nil)
+err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+    // ... execute the statements against tx, never against r.db ...
+    return nil
+})
 if err != nil {
-    return fmt.Errorf("begin tx: %w", err)
+    return fmt.Errorf("transfer: %w", err) // from a statement or from the commit
 }
-defer tx.Rollback() // safe no-op after Commit; fires on any early return
-
-// ... execute the statements against tx ...
-
-if err := tx.Commit(); err != nil {
-    return fmt.Errorf("commit tx: %w", err)
-}
-return nil
 ```
 
 - The default isolation is **READ COMMITTED**. When a read decides a write (a per-board counter,
@@ -234,7 +245,7 @@ if errors.As(err, &pgErr) {
         return ErrInvalid
     }
 }
-if errors.Is(err, sql.ErrNoRows) {
+if errors.Is(err, pgx.ErrNoRows) {
     return ErrNotFound
 }
 ```
@@ -246,7 +257,9 @@ if errors.Is(err, sql.ErrNoRows) {
 **❌ Don't**
 - Write a raw SQL string without `// raw sql: <reason>`, or a whole statement inside `squirrel.Expr`
 - Use `squirrel.Question` in a query that is executed
-- Call `LastInsertId()` — use `RETURNING`
+- Use `r.db` inside a transaction function: that statement runs on another connection, outside the transaction
+- Mix `pgxpool` and `*sql.DB` in one module
+- Lose the rows: every `Query` ends in `CollectRows` or `defer rows.Close()`, or its connection never returns to the pool
 - Rely on an FK index existing — create it
 - Use `TIMESTAMP` without time zone, or store calendar dates as timestamps
 - Use `CREATE TYPE ... AS ENUM` for value sets that may change
@@ -265,3 +278,22 @@ if errors.Is(err, sql.ErrNoRows) {
   `EXPLAIN (ANALYZE, BUFFERS)`
 - Transactional migrations; `FOR UPDATE` or single-statement updates for read-then-write
 - Map SQLSTATE codes to typed errors in the repository
+
+## Existing project on `database/sql`
+
+`*sql.DB` through `pgx/v5/stdlib` keeps working, and everything above about SQL, schema, migrations and errors holds.
+Do not convert it as a side effect of a task. Read the samples through this table:
+
+| pgx | `database/sql` |
+|---|---|
+| `*pgxpool.Pool`, `pgx.Tx` | `*sql.DB`, `*sql.Tx` |
+| `Query`, `QueryRow`, `Exec` | `QueryContext`, `QueryRowContext`, `ExecContext` |
+| `tag.RowsAffected()` | `n, err := res.RowsAffected()` |
+| `pgx.CollectRows(rows, scan)` | check `err`, `defer rows.Close()`, loop over `rows.Next()`, then `rows.Err()` |
+| `pgx.BeginFunc(ctx, db, fn)` | `BeginTx`, `defer tx.Rollback()`, `Commit` |
+| `pgx.ErrNoRows` | `sql.ErrNoRows` |
+| `[]string` from a `text[]` | write works; read needs `pgtype.NewMap().SQLScanner(&tags)` |
+| `CopyFrom`, `LISTEN` | borrow the driver connection: `conn.Raw(func(dc any) error { c := dc.(*stdlib.Conn).Conn(); ... })` |
+
+Check that its `Connect` pings with a timeout and that the DSN has `connect_timeout` and `statement_timeout`: starters
+up to v0.10.1 had neither, so a database that accepts and never answers hangs the app.

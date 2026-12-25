@@ -2,7 +2,7 @@
 name: backend-crud
 description: >-
   Implement full CRUD endpoints (Create, Read-by-id, List with pagination/filters, Update, Delete)
-  end-to-end across handler → service → repository in a Go + Fiber + Squirrel + MySQL or PostgreSQL backend. Covers
+  end-to-end across handler → service → repository in a Go (Fiber or Echo) + Squirrel + MySQL or PostgreSQL backend. Covers
   the per-operation workflow, status codes, exists/duplicate checks, affected-row checks, soft vs
   hard delete, and nested-object scanning. Use this whenever you add, extend, or review an API
   endpoint that reads or writes a resource — "add a POST endpoint", "build the users list with
@@ -13,23 +13,24 @@ description: >-
 
 # Backend CRUD Endpoints
 
-## Fiber version
+## Web framework
 
-Samples in this skill and in `references/` are the Fiber **v2** shape (`*fiber.Ctx`, `c.BodyParser`, `fiber/v2`). `backend-standard` selects `references/v2.md` or `references/v3.md` from `go.mod`. Read that file before copying a sample. On v3, apply its substitution table (`*fiber.Ctx` → `fiber.Ctx`, `c.BodyParser` → `c.Bind().Body`). Do not read the other Fiber reference, and do not change a module's Fiber major.
+The model and service (`references/service.md`) and the repository are the same on every framework; only the handlers differ. The router of `backend-standard` names the framework from `go.mod`: on Fiber read `references/http-fiber.md`, on Echo read `references/http-echo.md`, and never the other one. Do not translate a listing from one framework to the other: several calls keep their name and change their meaning.
 
 This skill is the end-to-end recipe for building resource endpoints. It composes the conventions
 defined elsewhere rather than repeating them — when a step touches a cross-cutting concern, follow
 the linked skill:
 
-- **backend-standard** — the handler → service → repository layering these steps follow
+- **backend-standard** — the architecture these steps follow. They are written for `Architecture: clean`; for
+  `package`, `references/arch-package.md` there says which file each step lands in
 - **backend-mysql** or **backend-postgres** (whichever matches the project's engine; see backend-standard) —
-  Squirrel queries, filters, transactions, `RowsAffected`. Samples use MySQL; on Postgres apply
-  backend-postgres: `squirrel.Dollar` instead of `squirrel.Question`, and `RETURNING` instead of `LastInsertId()`
+  Squirrel queries, filters, transactions, `RowsAffected`. The complete repository is in
+  `references/mysql.md` or `references/postgres.md`; read the one of the project's engine
 - **backend-request-response** — DTO shapes, values vs pointers, nested objects, response helpers
 - **backend-error-validation** — typed errors, status codes, validation flow
 - **backend-logging** — who logs at what level
 
-Complete, copy-adaptable code is in `references/` (generic `user`/`product` entities).
+Copy-adaptable code is in `references/` (generic `user`/`product` entities).
 
 ## Operation map
 
@@ -72,12 +73,13 @@ leak schema) into a clean **409**. Fetching the entity after insert gives the cl
 
 ## List (GET → 200)
 
-1. **Filter model** — `Page`, `PageSize`, plus filter/sort fields.
+1. **Filter model** — `Page`, `PageSize`, plus filter/sort fields with `query` and `validate` tags. A search term goes
+   through `utils.LikeContains`, or `%` finds every row.
 2. **Repository** — `GetAll(ctx, filter) ([]Entity, int, error)`: a **COUNT** query and a **SELECT**
    query that share the *same* filters and JOINs, `LIMIT`/`OFFSET` on the SELECT. Init the slice
    with `make([]Entity, 0)`, `defer rows.Close()`, check `rows.Err()`.
 3. **Service** — return entities + total. **An empty list is not an error** — return an empty slice.
-4. **Handler** — `utils.ParsePagination(c)` (returns a 422 error for an out-of-range value; return it as is) → build filter → call service →
+4. **Handler** — `utils.ParsePagination(c)` (returns a 422 error for an out-of-range value; return it as is) → bind the filter from the query and `ValidateRequest` it → call service →
    `utils.NewPageMeta(total, page, pageSize)` → `FlatSuccess` with the array + pagination meta.
 
 The COUNT-and-SELECT-must-match rule is the one people get wrong; a filter applied to only one makes
@@ -97,15 +99,16 @@ Exists-first gives a real 404 instead of a silent no-op when the id is wrong.
 ## Delete (DELETE → 200/204)
 
 1. **Decide soft vs hard** (below).
-2. **Repository** — `Delete(ctx, id) error`: soft = `UPDATE deleted_at=NOW(), status='deleted'`;
+2. **Repository** — `Delete(ctx, id) error`: soft = `UPDATE ... SET deleted_at = now()` on a row not deleted yet;
    hard = `DELETE`. Check `RowsAffected()` — **0 = not found**.
-3. **Service** — check exists (404) → check cascade constraints (**400** if it has dependents that
-   must block) → delete.
+3. **Service** — delete; 0 rows is the 404. When dependents must block it (**400**), lock, check and delete in one
+   transaction, and let the code that creates a dependent take the same lock: "Check, then write" in
+   `references/squirrel-recipes.md` of backend-standard. A check before the transaction lets a new dependent slip in.
 4. **Handler** — parse id → call service → **200** (with confirmation) or **204**.
 
 ### Soft vs hard delete
 
-- **Soft** (`deleted_at` + status): keep an audit trail, allow restore, when other rows reference it.
+- **Soft** (`deleted_at`): keep an audit trail, allow restore, when other rows reference it.
   You **must then filter `deleted_at IS NULL` in every list/get query** — forgetting this resurfaces
   deleted rows, the classic soft-delete bug.
 - **Hard** (`DELETE`): permanent, no audit need, no dependents. Irreversible.
@@ -114,61 +117,49 @@ Exists-first gives a real 404 instead of a silent no-op when the id is wrong.
 
 ## Nested-object scanning (Get / List)
 
-When a response nests a related object (backend-request-response), **scan into intermediate
-variables, then build the nested struct** — never scan straight into `&entity.Relation.Field`:
-
-1. Declare intermediates — plain vars for a **required** relation (INNER JOIN), `sql.Null*` for an
-   **optional** one (LEFT JOIN).
-2. Scan into the intermediates.
-3. Build the required nested object always; build the optional one only when the `Null*.Valid`.
+When a response nests a related object (backend-request-response), one scan function builds it, and get and list
+share that function and its column list. A **required** relation (INNER JOIN) scans straight into the nested value. An
+**optional** one (LEFT JOIN) can be NULL: scan it into pointers, then build the nested struct only when they are set.
 
 ```go
-// ❌ scanning directly into nested fields breaks on NULL and couples scan to shape
-// rows.Scan(&u.ID, &u.Position.ID, &u.Position.Name)
-
-// ✅ intermediates → build
-var positionID int
-var positionName string
-rows.Scan(&u.ID, &positionID, &positionName)
-u.Position = models.Position{ID: positionID, Name: positionName}
+var departmentID *int
+var departmentName *string
+err := row.Scan(&u.ID, &u.Position.ID, &u.Position.Name, &departmentID, &departmentName)
+if departmentID != nil && departmentName != nil {
+    u.Department = &models.Department{ID: *departmentID, Name: *departmentName}
+}
 ```
 
-Do this in one query with JOINs — never a per-row follow-up query (N+1). Full code in
-`references/user-get.md` and `references/user-list.md`.
-
-## Reducing duplication
-
-When create and batch-create (or several variants) build the same column map, extract
-`buildBaseMap` / `applyCommonFields` / `applyItemFields` helpers so the mapping lives once. See
-`references/refactoring-pattern.md`.
+Do this in one query with JOINs — never a per-row follow-up query (N+1). Full code: `scanUser` in
+`references/mysql.md` or `references/postgres.md`.
 
 ## Per-operation checklist
 
 **Every operation**
 - [ ] DTO/model: required=value, optional=pointer, `json`+`db` tags
 - [ ] Constants for enums (no hardcoded strings)
-- [ ] Repository: Squirrel + `PlaceholderFormat(squirrel.Question)`, no logger
+- [ ] Repository: Squirrel with the engine's placeholder (MySQL `Question`, Postgres `Dollar`), no logger
 - [ ] Service: typed errors; logs only unexpected errors, through `utils.Logger(ctx)` / returns safe error
-- [ ] Handler: parse → validate → service (passes `c.UserContext()`, logs nothing) → correct status → entity-named response
-- [ ] Context via `utils.GetUserID...`, not `c.Locals`
+- [ ] Handler: parse → validate → service (passes the request context, logs nothing) → correct status → entity-named response
+- [ ] The signed-in user via `utils.GetUserID...`, never read from the framework context by hand
 - [ ] Route registered; transaction for multi-table writes
 
 **Create** — duplicate check before insert · 201 · fetch created entity · `Idempotency-Key` where a repeat does harm (`references/idempotency.md`)
 **Get** — `sql.ErrNoRows` → 404 · nested via intermediates
 **List** — COUNT & SELECT share filters/JOINs · empty = `[]` not error · pagination defaults/max
 **Update** — exists first (404) · duplicate check only if unique field changed · fetch updated · 200
-**Delete** — soft vs hard decided · exists first (404) · cascade check (400) · filter deleted in
+**Delete** — soft vs hard decided · 0 rows = 404 · cascade check (400) under the row lock · filter deleted in
 lists if soft · 200/204
 
 ## Testing
 
 - **Create** — valid → 201, invalid → 422, duplicate → 409
-- **Get** — found → 200, missing → 404, bad id → 400
-- **List** — pagination, filters, empty → `[]`, bad params → 400
+- **Get** — found → 200, missing → 404, bad id → 422
+- **List** — pagination, filters, empty → `[]`, bad params → 422
 - **Update** — valid → 200, missing → 404, duplicate → 409
 - **Delete** — valid → 200/204, missing → 404, has dependents → 400
 
 ## Examples
 
-`references/user-create.md`, `user-get.md`, `user-list.md`, `user-update.md`, `user-delete.md` ·
-idempotency: `references/idempotency.md` · custom types: `references/custom-types-example.md` · dedup helpers: `references/refactoring-pattern.md`
+Read `references/service.md`, then one repository (`references/mysql.md` or `references/postgres.md`) and one handler file
+(`references/http-fiber.md` or `references/http-echo.md`). Repeated requests: `references/idempotency.md`.

@@ -3,7 +3,7 @@
 A planning and review workflow for coding agents, with the stack skills it relies on.
 You describe a feature; the workflow writes a checked plan, waits for your approval, and only then runs the work, one sub-agent per task, with review gates along the way.
 
-Supported stacks: Go + Fiber backends (MySQL or PostgreSQL), TanStack Start or Next.js frontends (MUI or shadcn/ui; projects that already use a React SPA on Vite keep working), and Flutter apps.
+Supported stacks: Go backends on Fiber or Echo v5 (layered or package-by-subject architecture; MySQL or PostgreSQL), TanStack Start or Next.js frontends (MUI or shadcn/ui; projects that already use a React SPA on Vite keep working), and Flutter apps.
 
 | Host | Status |
 |---|---|
@@ -21,7 +21,7 @@ Test results and the facts each host setup rests on are in [`docs/hosts.md`](doc
 | Workflow rule | `agent-workflow`: routes requests to the plan skills, defines review gates and skill lookup. A SessionStart hook injects it into every session whose workspace has an `AGENTS.md` with `repos:` (one notice line elsewhere) |
 | Stack skills | `backend-*`, `frontend-*`, `flutter-*`, `start-*`, `nextjs-*`, `react-standard` (existing Vite projects), `tanstack-*`, `zod-schema`, `zustand-store`, `github-flow`, `observability` (opt-in: Grafana, Loki, Prometheus, Tempo), `ponytail`, `ponytail-review` and others (68 skills in total) |
 | Sub-agents | `designer`, `contract`, `backend`, `frontend`, `mobile`. Bundled for Claude Code; for Codex and Cursor they are installed once with `tools/install-agents.sh` (see Install). Without them plans run with `Execution: inline` |
-| Tools | `tools/resolve-skill.sh` (finds a skill, nearest copy first), `tools/check-plugin.sh` (static checks), `tools/build-hosts.sh` (generates per-host agent files), `tools/install-agents.sh` (opt-in install of agents for Codex and Cursor), `tools/handoff-status.sh` (status of handoff files for `/team-status`), `tools/check-raw-sql.sh` (lists new raw SQL in a Go repo), `tools/scaffold-be.sh` (copies the `backend-standard` starter into a new Go project; `/project-scaffold` runs it) |
+| Tools | `tools/resolve-skill.sh` (finds a skill, nearest copy first), `tools/check-plugin.sh` (static checks), `tools/build-hosts.sh` (generates per-host agent files), `tools/install-agents.sh` (opt-in install of agents for Codex and Cursor), `tools/handoff-status.sh` (status of handoff files for `/team-status`), `tools/check-raw-sql.sh` (lists new raw SQL in a Go repo), `tools/check-framework.sh` (names the web framework of a Go repo and finds code of another one), `tools/test-starters.sh` (builds and tests the Go code of the skills on every framework; `--db` also runs its SQL on MySQL and PostgreSQL in docker), `tools/scaffold-be.sh` (copies the `backend-standard` starter into a new Go project; `/project-scaffold` runs it) |
 
 Skill lookup order: project folders (`.cursor/skills`, `.claude/skills`, `.agents/skills`, walking up from the repo), then `~/.cursor/skills`, `~/.agents/skills`, `~/.claude/skills`, then this plugin's `skills/`. The nearest copy wins whole, with no merging, so a project can override any skill.
 
@@ -67,7 +67,7 @@ Work in the project you are building (the workspace), not in this repository.
 
 **1. Once per workspace, run `/project-profile`.** It scans the repos (Go backend, React or Next frontend, Flutter app), proposes an `AGENTS.md` (repo roles, `verify:` commands, conventions, `Domain:`, `Sector:`), checks it, and writes the file only after you confirm.
 
-**1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (Fiber major, database, auth model, roles, framework (TanStack Start or Next.js), UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go + Fiber API with login, TanStack Start or Next.js app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
+**1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (backend framework (Fiber or Echo) and architecture, database, auth model, roles, frontend framework (TanStack Start or Next.js), UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go API with login, TanStack Start or Next.js app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
 
 **2. Ask for a feature.** The workflow rule routes the request, or you can run the command yourself:
 
@@ -126,7 +126,7 @@ codex/agents/          generated: Codex role files (.toml)
 cursor/agents/         generated: Cursor agent files
 agent-refs/            files the designer and frontend agents read
 hooks/                 SessionStart hook and one hook file per host
-tools/                 resolve-skill.sh, check-plugin.sh, build-hosts.sh, install-agents.sh, scaffold-be.sh
+tools/                 resolve-skill.sh, check-plugin.sh, build-hosts.sh, install-agents.sh, scaffold-be.sh, check-framework.sh, test-starters.sh
 docs/hosts.md          host facts and test status
 ```
 

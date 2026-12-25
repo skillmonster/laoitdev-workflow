@@ -7,7 +7,7 @@ description: "How to build forms using TanStack Form v1 (TanStack Start, Next.js
 
 > **Which stack?** The brief or plan names it; run `frontend-standard` detection only when neither does.
 > - **TanStack Start:** read this file. Only the `onSubmit` call and the `TFunction` import differ (Start submits through a server function).
-> - **React SPA (Vite, existing projects):** read this file; the Vite `onSubmit` is the default shown here (this skill has no `references/react-spa-vite.md`, nothing is Vite-only).
+> - **React SPA (Vite, existing projects):** read this file; the Vite `onSubmit` is the default shown here (this skill has no separate Vite reference, nothing is Vite-only).
 > - **Next.js:** follow the existing Next.js notes in this file.
 
 The project uses TanStack Form v1 with a shared `useAppForm` hook that pre-binds all field and form components. Always use this instead of raw `useForm`.
