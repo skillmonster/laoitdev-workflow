@@ -381,6 +381,7 @@ type session struct {
 type fakeRepo struct {
 	accounts map[string]*models.Account
 	sessions map[string]session // key: hex of hash
+	swept    func()             // called after a sweep, when set
 }
 
 func (f *fakeRepo) GetAccountByUsername(_ context.Context, u string) (*models.Account, error) {
@@ -419,6 +420,9 @@ func (f *fakeRepo) DeleteExpiredSessions(_ context.Context, now time.Time) (n in
 			delete(f.sessions, k)
 			n++
 		}
+	}
+	if f.swept != nil {
+		f.swept()
 	}
 	return n, nil
 }
@@ -520,9 +524,10 @@ func TestPasswordLimitIsInBytes(t *testing.T) {
 func TestSweepExpired(t *testing.T) {
 	now := time.Now()
 	repo := &fakeRepo{sessions: map[string]session{"old": {1, now.Add(-time.Second)}, "live": {1, now.Add(time.Hour)}}}
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	service.NewAuthService(repo, time.Hour).SweepExpired(ctx, 10*time.Millisecond) // returns when ctx ends
+	repo.swept = cancel                                                         // one sweep, then ctx ends: no guess about how long it takes
+	service.NewAuthService(repo, time.Hour).SweepExpired(ctx, time.Millisecond) // returns when ctx ends
 	if _, live := repo.sessions["live"]; !live || len(repo.sessions) != 1 {
 		t.Fatalf("left: %v", repo.sessions)
 	}
