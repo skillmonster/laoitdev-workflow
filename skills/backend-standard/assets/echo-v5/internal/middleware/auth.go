@@ -27,13 +27,13 @@ func Auth() echo.MiddlewareFunc {
 		return func(c *echo.Context) error {
 			token := strings.TrimPrefix(c.Request().Header.Get("Authorization"), "Bearer ")
 			if token == "" {
-				return apperr.Unauthorized("authentication required")
+				return apperr.Unauthenticated()
 			}
 
 			// TODO: replace with real verification. This stub trusts any non-empty token.
 			userID, err := verifyToken(token)
 			if err != nil {
-				return apperr.Unauthorized("invalid token")
+				return apperr.Unauthenticated()
 			}
 
 			// The stable contract: downstream reads the user id via utils.GetUserIDAsInt.

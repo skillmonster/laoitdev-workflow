@@ -27,7 +27,7 @@ func Recover() fiber.Handler {
 					zap.String("path", c.Route().Path), // actor_id is already on the request logger after Auth
 					utils.ErrField(panicError{v: r}),
 				)
-				err = apperr.NewInternalError("internal server error") // the error handler writes the body
+				err = apperr.Internal() // the error handler writes the body
 			}
 		}()
 		return c.Next()

@@ -106,6 +106,44 @@ class RequestGuard {
 
 - `Failure` (in `core/error`) carries a `messageKey` (a translation key, no `.tr`) and a real `reason`. The presentation layer translates the key. (Legacy `Failure` still has `message`: see `flutter-app-standard` G1.)
 - Map API reasons to `Failure` subclasses in **one** place (`ApiFailure`). A feature never switches on raw API codes.
+
+### API errors
+
+The Go API answers in one of two standards (`Response:` in `AGENTS.md`): `classic` (`{"code": "CONFLICT", "message": "<sentence>"}`) or `coded` (`{"code": "4090101", "message": "USER_EMAIL_ALREADY_EXISTS", "detail": "<sentence>"}`). A 422 has `errors: [{field, tag, message}]` in both. `ApiFailure` reads them; nothing else does (the listing was run with stand-ins for Dio and `Failure`, not in an app).
+
+```dart
+class ApiFailure extends Failure {
+  ApiFailure(DioException e) : this._(e.response?.statusCode ?? 503, e.response?.data);
+
+  ApiFailure._(this.status, Object? data)
+      : code = _text(data, 'code'),
+        sentence = status >= 500
+            ? ''
+            : _text(data, RegExp(r'^\d{7}$').hasMatch(_text(data, 'code')) ? 'detail' : 'message'),
+        fields = data is Map && data['errors'] is List
+            ? [for (final f in data['errors'] as List) if (f is Map) (field: '${f['field']}', tag: '${f['tag']}', message: '${f['message']}')]
+            : const [];
+
+  final int status;
+  final String code; // CONFLICT, or 4090101
+  final String sentence; // safe to show when messageKey has no translation
+  final List<({String field, String tag, String message})> fields;
+
+  static String _text(Object? data, String key) =>
+      data is Map && data[key] is String ? data[key] as String : '';
+
+  /// A standard answer (a 5xx, or a coded number that ends in 00) is translated by its HTTP status.
+  @override
+  String get messageKey => status >= 500 || code.isEmpty || RegExp(r'^\d{5}00$').hasMatch(code)
+      ? 'errors.http.$status'
+      : 'common.errors.$code';
+}
+```
+
+On `Response: external` (an API somebody else designed) only the private constructor changes: it reads their shape, written from real answers (`frontend-i18n` `references/api-external.md`, sections 1 and 3). When that API answers 200 with an error in the body, a Dio interceptor rejects the response with a `DioException` before the datasource sees it.
+
+The page shows the translation of `messageKey`; when the key does not exist it shows `sentence`, on `coded` with the code behind it, never the raw `message`. A field error is `errors.field.<tag>` under its input. Every business code (it ends in `01` to `99`) has a text in every language, added in the change that adds the code.
+
 - Never put SQL/HTTP details or stack traces in a user message.
 
 ## 7. API calls

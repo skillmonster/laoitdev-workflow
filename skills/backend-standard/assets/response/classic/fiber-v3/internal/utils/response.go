@@ -23,6 +23,11 @@ func FlatSuccessCreated(c fiber.Ctx, message, key string, obj interface{}) error
 	})
 }
 
+// FlatSuccessMessage answers without an entity (a delete, a logout): {"message":...}.
+func FlatSuccessMessage(c fiber.Ctx, message string) error {
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": message})
+}
+
 // FlatSuccessArray returns a bare named array: {"message":..., "<key>": [...]}.
 func FlatSuccessArray(c fiber.Ctx, message, key string, arr interface{}) error {
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{

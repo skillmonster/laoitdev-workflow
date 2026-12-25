@@ -77,49 +77,39 @@ The `hooks/` folder from the Vite project mostly disappears: there is no `useCre
 ```ts
 // src/core/safe-action.ts
 import { createSafeActionClient, returnServerError } from 'next-safe-action'
-import { HTTPError, TimeoutError } from 'ky'
+import { HTTPError, NetworkError, TimeoutError } from 'ky'
 import { z } from 'zod'
+import { clientError, toAppError, type AppError } from '@/core/api/api-error'   // frontend-i18n references/api-errors.md
 import { getServerToken } from '@/core/api/server-token'   // reads the token cookie
 import { getLogger } from '@/lib/log-context'               // structured-logging — request-bound logger
 
-/** The only error shape the client ever sees. Must be JSON-serializable. */
-export type AppServerError = {
-  status: string      // API status code: INVALID_ARGUMENT | NOT_FOUND | ALREADY_EXISTS | ...
-  message: string     // backend message or an i18n key — translated on the client
-  details?: string[]  // backend field-level validation lines, if any
-}
-
-export const returnAppError: (e: AppServerError) => never = returnServerError
+/** AppError is the only error shape the client ever sees: { status, code, text, fields }. */
+export const returnAppError: (e: AppError) => never = returnServerError
 
 export const actionClient = createSafeActionClient({
   defineMetadataSchema: () => z.object({ actionName: z.string() }),
   defaultValidationErrorsShape: 'flattened',
-  handleServerError: async (error, { metadata }): Promise<AppServerError> => {
+  handleServerError: async (error, { metadata }): Promise<AppError> => {
     const log = await getLogger()
     const action = metadata?.actionName
 
     if (error instanceof HTTPError) {
-      // Unlike Axios's error.response.data, ky's response body isn't parsed yet.
-      const body = await error.response.json<Partial<AppServerError>>().catch(() => undefined)
-      const status = error.response.status
+      // error.data is the parsed body (ky 2); it reads the body itself, so error.response.json() fails.
+      const appError = toAppError(error.response.status, error.data)
 
       // 5xx is ours; 4xx is usually an expected rejection the backend already logged.
-      if (status >= 500) log.error({ err: error, event: 'action.error', action }, 'action failed')
-      else log.warn({ event: 'action.rejected', action, status: body?.status }, 'action rejected')
+      if (appError.status >= 500) log.error({ err: error, event: 'action.error', action }, 'action failed')
+      else log.warn({ event: 'action.rejected', action, status: appError.status, code: appError.code }, 'action rejected')
 
-      return {
-        status: body?.status ?? 'INTERNAL',
-        message: body?.message ?? error.message,
-        details: body?.details,
-      }
+      return appError
     }
     // No HTTP response at all (DNS/network failure, or ky's own request timeout) → unreachable, not a business failure.
-    if (error instanceof TimeoutError || error instanceof TypeError) {
+    if (error instanceof TimeoutError || error instanceof NetworkError) {
       log.error({ err: error, event: 'action.error', action }, 'action failed: api unreachable')
-      return { status: 'UNAVAILABLE', message: 'errors.unavailable.apiUnreachable' }
+      return clientError(503, 'UNAVAILABLE')
     }
     log.error({ err: error, event: 'action.error', action }, 'action failed unexpectedly')
-    return { status: 'INTERNAL', message: 'errors.internal.serverError' }
+    return clientError(500, 'INTERNAL')
   },
 })
 
@@ -127,7 +117,7 @@ export const actionClient = createSafeActionClient({
 export const authAction = actionClient.use(async ({ next }) => {
   const token = await getServerToken()
   if (!token) {
-    returnAppError({ status: 'UNAUTHENTICATED', message: 'errors.unauthenticated.tokenMissing' })
+    returnAppError(clientError(401, 'UNAUTHENTICATED'))
   }
   return next({ ctx: { token } })
 })
@@ -137,7 +127,7 @@ Three things earn their place here:
 
 - **`defineMetadataSchema`** forces every action to declare `actionName`, which doubles as the `action` field on every log line above (and any future Sentry/audit middleware) without touching each action.
 - **`defaultValidationErrorsShape: 'flattened'`** returns `{ formErrors, fieldErrors }`, which maps 1:1 onto form field names. Note it keeps only one level — if a feature has genuinely nested object fields, override that action with the default `formatted` shape (see `references/action-client.md`).
-- **`handleServerError` is the only exit** for unexpected errors. Anything it doesn't recognize becomes a generic `INTERNAL`, so a stack trace or SQL fragment can't leak — and the raw `error` only ever reaches `log.error`'s `err` field, server-side, never the client.
+- **`handleServerError` is the only exit** for unexpected errors. Anything it doesn't recognize becomes `clientError(500, 'INTERNAL')`, so a stack trace or SQL fragment can't leak — and the raw `error` only ever reaches `log.error`'s `err` field, server-side, never the client.
 
 Don't log `clientInput` here — the contract's redaction rules apply to action payloads too, and a form input can carry a password or token. Log `action` (from metadata) and identifiers, not the whole payload. See `structured-logging` for what's safe to attach.
 
@@ -205,8 +195,7 @@ export const createYourFeature = authAction
       created = await yourFeatureService.create(parsedInput, ctx.token)
     } catch (error) {
       // Backend field-level 422 → attach to the right form fields.
-      // ky's response body isn't parsed yet (unlike Axios's error.response.data), so this awaits.
-      const fieldErrors = await toFieldErrors(error)
+      const fieldErrors = toFieldErrors(error, await getTranslations())
       // Pass the factory itself, not its result — that's what types the error object.
       if (fieldErrors) return returnValidationErrors(inputSchema, fieldErrors)
       throw error // anything else → handleServerError normalizes it
@@ -243,14 +232,15 @@ export const updateYourFeature = authAction
 'use client'
 import { useAction } from 'next-safe-action/hooks'
 import { useRouter } from 'next/navigation'
-import { useTranslation } from 'react-i18next'
+import { useTranslations } from 'next-intl'
+import { useErrorText } from '@/shared/hooks/useErrorText'
 import { approveYourFeature } from '@/features/your-feature/actions'
 
 export function YourFeatureApproveButton({ id }: { id: number }) {
-  const { t } = useTranslation()
+  const t = useTranslations()
+  const errorText = useErrorText()
   const router = useRouter()
   const { showSuccess, showError } = useSnackbar()
-  const { translateBusinessError } = useAPIErrorTranslator()
 
   const { execute, isPending } = useAction(approveYourFeature, {
     onSuccess: () => {
@@ -259,7 +249,7 @@ export function YourFeatureApproveButton({ id }: { id: number }) {
     },
     onError: ({ error }) => {
       if (error.serverError) {
-        showError(translateBusinessError(error.serverError.status, error.serverError.message))
+        showError(errorText(error.serverError))
       } else if (error.validationErrors) {
         showError(t('validation.checkFields'))
       }
@@ -274,7 +264,7 @@ export function YourFeatureApproveButton({ id }: { id: number }) {
 }
 ```
 
-`error.serverError` is already the `AppServerError` shape, so `translateBusinessError(status, message)` from `useAPIErrorTranslator` consumes it directly — no `ky`/Axios error object required (see `react-standard` → `references/api-error-translator.md`).
+`error.serverError` is already an `AppError`, so `useErrorText()` consumes it directly, on either response standard of the backend (see `frontend-i18n` → `references/api-errors.md`).
 
 Which execution API to reach for:
 
@@ -296,7 +286,7 @@ Form wiring, `executeAsync` error handling, optimistic updates, and file uploads
 | Kind | Produced by | Arrives as | Goes to |
 |---|---|---|---|
 | **Validation** | schema failure, or `returnValidationErrors(schema, …)` | `result.validationErrors` | the form fields |
-| **Server (expected)** | `returnAppError({ status, message })` — bypasses `handleServerError` | `result.serverError` | a toast, translated |
+| **Server (expected)** | `returnAppError(clientError(status, code))` — bypasses `handleServerError` | `result.serverError` | a toast, translated |
 | **Server (unexpected)** | any thrown error → `handleServerError` | `result.serverError` | a generic toast; detail stays in server logs |
 | **Navigation** | `redirect()` / `notFound()` / `forbidden()` | no field set; `hasNavigated` status | Next.js navigates |
 

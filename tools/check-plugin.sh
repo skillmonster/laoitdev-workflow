@@ -30,13 +30,18 @@ echo_='labstack/|\*echo\.|echo\.[A-Z]|echomw\.'
 neutral="$(find skills/backend-* skills/structured-logging skills/observability -name '*.md' ! -path '*http-fiber*' ! -path '*http-echo*' ! -path '*/backend-standard/*')
 skills/backend-standard/references/arch-clean.md
 skills/backend-standard/references/arch-package.md
-$(find skills/backend-standard/assets/common skills/observability/assets/go/common -name '*.go')"
+$(find skills/backend-standard/assets/common skills/backend-standard/assets/response/*/common skills/observability/assets/go/common -name '*.go')"
 code() { awk '/^```go/ {on = 1; next} /^```/ {on = 0} on || FILENAME ~ /\.go$/ {print FILENAME ":" FNR ":" $0}' "$@"; } # prose may name a framework
 printf '%s\n' "$neutral" | while read -r f; do code "$f"; done | grep -E "$fiber|$echo_" && bad "framework code in a neutral file"
 find skills/*/references skills/*/assets \( -path '*http-echo*' -o -path '*echo-v5*' \) -type f | while read -r f; do code "$f"; done | grep -E "$fiber" && bad "Fiber code in an Echo file"
 find skills/*/references skills/*/assets \( -path '*http-fiber*' -o -path '*fiber-v*' \) -type f | while read -r f; do code "$f"; done | grep -E "$echo_" && bad "Echo code in a Fiber file"
 # 10 the framework checker still finds what it must
 bash tools/test-check-framework.sh || fail=1
-# 11 every .md file a skill or agent names exists
+# 11 the starter files of both response standards hold nothing of either; the checker still finds what it must
+grep -rnE 'New(Internal|Business)Error\(|Entity(NotFound|Exists)\(|apperr\.(Unauthorized|Forbidden|TooManyRequests|New\(|Code[A-Z])|FlatSuccess|"(message|code)"[[:space:]]*:' --include='*.go' --exclude-dir=response skills/backend-standard/assets skills/observability/assets && bad "a shared starter file uses one response standard"
+python3 tools/test-check-response.py || fail=1
+grep -rlE '(apperr|errors)\.(New(Internal|Business)Error|Entity(NotFound|Exists)|Unauthorized|Forbidden|TooManyRequests)\(' --include='*.md' skills | cut -d/ -f2 | sort -u | while read -r d; do
+  grep -rqE 'Response: classic|Response router' --include='*.md' "skills/$d" || echo "FAIL  $d has classic samples and does not name the response standard"; done | grep . && fail=1
+# 12 every .md file a skill or agent names exists
 python3 tools/check-links.py || bad "dead link to a reference file"
 [ $fail = 0 ] && echo "OK: plugin checks passed ($(ls skills | wc -l | tr -d ' ') skills)"; exit $fail

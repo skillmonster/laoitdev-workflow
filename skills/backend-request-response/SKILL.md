@@ -189,13 +189,15 @@ Name responses `{Entity}Response`, and **name the payload key after the entity**
 `"vehicle"` — never a generic `"data"` or `"items"`. A named key is self-documenting and consistent
 across the API; `"data"` tells the client nothing.
 
-Use the shared helpers so the envelope stays uniform across every endpoint:
+Use the shared helpers so the envelope stays uniform across every endpoint. `msg` is a sentence on `Response: classic` and a
+registered code on `coded` (`backend-standard`, "Response router"); the entity keys and `pagination` are the same on both:
 
 | Helper | Use for |
 |---|---|
 | `utils.FlatSuccessObject(c, msg, "user", user)` | a single object |
 | `utils.FlatSuccess(c, msg, ...)` | a payload with metadata (e.g. a list + pagination) |
-| `utils.FlatSuccessArray(c, msg, "users", users)` | a bare array |
+| `utils.FlatSuccessArray(c, msg, "users", users)` | a bare array (`coded`: `FlatSuccessObject`) |
+| `utils.FlatSuccessMessage(c, msg)` | no entity: a delete, a logout |
 
 Singular key for one (`"user"`), plural for a collection (`"users"`).
 

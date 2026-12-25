@@ -106,7 +106,7 @@ func (h *AuthHandler) Logout(c fiber.Ctx) error {
 	if err := h.service.Logout(c.Context(), token); err != nil {
 		return utils.HandleError(c, err)
 	}
-	return c.JSON(fiber.Map{"message": "logged out"})
+	return utils.FlatSuccessMessage(c, "logged out")
 }
 
 func (h *AuthHandler) Profile(c fiber.Ctx) error {

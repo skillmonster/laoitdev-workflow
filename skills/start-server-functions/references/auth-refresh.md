@@ -26,14 +26,14 @@ function refreshOnce(refresh: string, requestId?: string) {
   return p
 }
 
-async request<T>(path, r) {
+async request<T>(path: string, r: Req) {
   const access = getCookie('session')
-  if (!access) throw new Error('Unauthorized')
+  if (!access) throw new ApiError(clientError(401, 'UNAUTHENTICATED'))
   let res = await send(path, { ...r, headers: { authorization: `Bearer ${access}` } })
   const refresh = getCookie('refresh')
   if (res.status === 401 && refresh) {
     const t = await refreshOnce(refresh, r.requestId)
-    if (!t) { this.clear(); throw new ApiError(401, 'session_expired') }
+    if (!t) { this.clear(); throw new ApiError(clientError(401, 'SESSION_EXPIRED')) }
     setTokens(t)                                     // every response that used the new tokens carries them
     res = await send(path, { ...r, headers: { authorization: `Bearer ${t.access}` } })
   }

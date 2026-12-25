@@ -35,7 +35,7 @@ Versions (the one place they are listed; the bootstrap task adds them and lists 
 | Layer | Test | Must cover |
 |---|---|---|
 | Model | unit | `fromJson` with a full and a minimal payload; `toEntity` |
-| Repository impl | unit: real `RequestGuard` with a fake `NetworkInfo`, mocked datasource | success → `Success`; `DioException` → `ApiFailure`; offline → `NetworkFailure` |
+| Repository impl | unit: real `RequestGuard` with a fake `NetworkInfo`, mocked datasource | success → `Success`; `DioException` → `ApiFailure` with the `code` and `messageKey` of the body (one business code, one 422, one 500); offline → `NetworkFailure` |
 | UseCase | unit, only when it holds logic beyond forwarding | the logic's branches |
 | Cubit/Bloc | `blocTest` with mockito mocks of the usecases | emitted state sequence for success, empty, failure; no emit after `close` |
 | Page/widget | widget test with a `MockCubit` (mocktail) | each state draws (loading, empty, error, loaded); a tap calls the cubit method |

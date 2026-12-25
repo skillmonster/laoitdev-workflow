@@ -3,7 +3,7 @@
 A planning and review workflow for coding agents, with the stack skills it relies on.
 You describe a feature; the workflow writes a checked plan, waits for your approval, and only then runs the work, one sub-agent per task, with review gates along the way.
 
-Supported stacks: Go backends on Fiber or Echo v5 (layered or package-by-subject architecture; MySQL or PostgreSQL), TanStack Start or Next.js frontends (MUI or shadcn/ui; projects that already use a React SPA on Vite keep working), and Flutter apps.
+Supported stacks: Go backends on Fiber or Echo v5 (layered or package-by-subject architecture; plain or 7-digit coded responses; MySQL or PostgreSQL), TanStack Start or Next.js frontends (MUI or shadcn/ui; projects that already use a React SPA on Vite keep working), and Flutter apps.
 
 | Host | Status |
 |---|---|
@@ -67,7 +67,7 @@ Work in the project you are building (the workspace), not in this repository.
 
 **1. Once per workspace, run `/project-profile`.** It scans the repos (Go backend, React or Next frontend, Flutter app), proposes an `AGENTS.md` (repo roles, `verify:` commands, conventions, `Domain:`, `Sector:`), checks it, and writes the file only after you confirm.
 
-**1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (backend framework (Fiber or Echo) and architecture, database, auth model, roles, frontend framework (TanStack Start or Next.js), UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go API with login, TanStack Start or Next.js app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
+**1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (backend framework (Fiber or Echo), architecture and response standard, database, auth model, roles, frontend framework (TanStack Start or Next.js), UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go API with login, TanStack Start or Next.js app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
 
 **2. Ask for a feature.** The workflow rule routes the request, or you can run the command yourself:
 
@@ -126,7 +126,7 @@ codex/agents/          generated: Codex role files (.toml)
 cursor/agents/         generated: Cursor agent files
 agent-refs/            files the designer and frontend agents read
 hooks/                 SessionStart hook and one hook file per host
-tools/                 resolve-skill.sh, check-plugin.sh, build-hosts.sh, install-agents.sh, scaffold-be.sh, check-framework.sh, test-starters.sh
+tools/                 resolve-skill.sh, check-plugin.sh, build-hosts.sh, install-agents.sh, scaffold-be.sh, check-framework.sh, check-response.py, test-starters.sh
 docs/hosts.md          host facts and test status
 ```
 

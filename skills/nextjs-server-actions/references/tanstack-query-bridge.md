@@ -81,7 +81,7 @@ Choose Path B when you want retries, devtools visibility, offline mutation persi
 ```ts
 class ActionMutationError<ServerError, ShapedErrors> extends Error {
   readonly kind: 'server' | 'validation' | 'both'
-  readonly serverError?: ServerError    // your AppServerError
+  readonly serverError?: ServerError    // AppError
   readonly validationErrors?: ShapedErrors
 }
 ```
@@ -95,7 +95,7 @@ onError: (error) => {
   if (hasValidationErrors(error)) {
     showFieldErrors(error.validationErrors)          // → the form
   } else if (hasServerError(error)) {
-    showError(translateBusinessError(error.serverError.status, error.serverError.message))
+    showError(errorText(error.serverError))
   }
 }
 ```

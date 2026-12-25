@@ -43,7 +43,7 @@ func ValidateRequest(v *validator.Validate, req any) error {
 	}
 	var verrs validator.ValidationErrors
 	if !errors.As(err, &verrs) { // a bad DTO or a non-struct: a programming error, not the client's
-		return apperr.NewInternalError("internal server error")
+		return apperr.Internal()
 	}
 	fields := make([]apperr.FieldError, 0, len(verrs))
 	for _, fe := range verrs {

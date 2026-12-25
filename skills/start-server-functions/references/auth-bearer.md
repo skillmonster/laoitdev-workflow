@@ -9,17 +9,17 @@ export const bearer: Transport = {
   hasSession: () => Boolean(getCookie(S)),
   async login(c) {
     try {
-      const { token } = await parse<{ token: string }>(await send('auth/login', { method: 'POST', body: c }))
-      setCookie(S, token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 })
+      const { session } = await parse<{ session: { token: string } }>(await send('auth/login', { method: 'POST', body: c }))   // the answer of backend-auth; adapt it to another API
+      setCookie(S, session.token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 })
       return 'ok'
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return 'invalid_credentials'
       throw e
     }
   },
-  async request<T>(path, r) {
+  async request<T>(path: string, r: Req) {
     const token = getCookie(S)
-    if (!token) throw new Error('Unauthorized')
+    if (!token) throw new ApiError(clientError(401, 'UNAUTHENTICATED'))   // failApi and failForm redirect to /login
     return parse<T>(await send(path, { ...r, headers: { authorization: `Bearer ${token}` } }))
   },
   logout: () => Promise.resolve(void deleteCookie(S, { path: '/' })),   // if the Go API has a revoke endpoint, call it first

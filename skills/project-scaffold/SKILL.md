@@ -1,6 +1,6 @@
 ---
 name: project-scaffold
-description: Set up the empty repos of a project once, before the first feature: asks the project-level questions (backend framework and architecture, database, auth model, roles, frontend framework, UI library, languages), writes them into AGENTS.md, plans the base tasks (Go API on Fiber or Echo with login; TanStack Start or Next.js app with login screen and shell) and runs them through the backend and frontend agents. Use after /project-profile when a role's repo has no go.mod or package.json, or when the user says "new project", "scaffold", "start the backend/frontend from scratch". Never for a repo that already has code.
+description: Set up the empty repos of a project once, before the first feature: asks the project-level questions (backend framework, architecture and response standard, database, auth model, roles, frontend framework, UI library, languages), writes them into AGENTS.md, plans the base tasks (Go API on Fiber or Echo with login; TanStack Start or Next.js app with login screen and shell) and runs them through the backend and frontend agents. Use after /project-profile when a role's repo has no go.mod or package.json, or when the user says "new project", "scaffold", "start the backend/frontend from scratch". Never for a repo that already has code.
 ---
 
 # Project scaffold
@@ -27,6 +27,7 @@ One message, numbered, only the questions of the empty roles, each with a recomm
 
 Backend role:
 - Q1 Backend framework and architecture, on one line: `fiber-v3` or `echo-v5` -> `fiber-v3` (needs Go 1.26+, check `go version`; `fiber-v2` is never offered for a new project), and `clean` or `package` -> `clean`, or `package` when the brief names several subjects with their own rules and states (`backend-standard`, "Architecture router"). With `package` also ask how many groups of people sign in separately -> one.
+- Q11 Response standard -> the `Response:` line of `AGENTS.md`; else `classic` (general words: `CONFLICT` and a sentence), or `coded` (a 7-digit code per rule: `4090101 USER_EMAIL_ALREADY_EXISTS`) when the brief names several clients, partners who integrate, or many business rules (`backend-standard`, "Response router"). Show one error of each; it cannot be changed later without breaking the clients.
 - Q2 Database -> the `Database:` line of `AGENTS.md`; else mysql.
 - Q3 Auth model: the three questions of `backend-auth` section 2 (an identity provider already in use? must logout or a revoked account stop at once? must a user stay signed in without logging in again, how long?) -> read `backend-auth/SKILL.md` section 2 and recommend the model its decision table gives (OIDC + JWKS, HS256 JWT, or session in DB). Also: who creates the first user (a seed migration with username, e-mail and full name, whose password the user sets afterwards, or the IdP) -> guess: open question, FE-4 reports `not checked` for the login round-trip when no user exists. For a TanStack Start frontend also ask how the Go API authenticates a call (one token, access plus rotating refresh token, or its own session cookie) -> `auth transport: bearer | bearer-refresh | cookie-forward`. A backend scaffolded by this plugin (`backend-auth`: every model returns one token, refresh tokens are out of scope) is `bearer`; ask only for an existing Go API.
 - Q4 Roles -> `admin, user` (the constants of `backend-auth`), or the roles the brief or `AGENTS.md` names.
@@ -36,7 +37,7 @@ Frontend role:
 - Q9 Framework -> the role's `stack:` key, else the top-level `Stack:` line, else by who uses the UI (the start of the role's `note:`, set by `/project-profile`): `customer app`, `public self-serve`, `official service` -> Next.js (guess: public pages gain from server rendering); `staff back office`, `mixed`, or no note -> TanStack Start (guess). Offer both when the UI is public but behind a login, and let the user pick. The answer picks the block set of `references/tasks.md` (Start or Next.js) and the `Stack:` line below. A React SPA on Vite is **not scaffolded**: if the role's `stack:` or the `Stack:` line says React + Vite for an empty repo, say that new projects use Start or Next.js and ask which. Next.js drops TanStack Query unless the user asks for it (`nextjs-standard` Strategy A).
 - Q10 TanStack Query (Start only) -> on for `staff back office` and `mixed`, off for the others (guess). On adds `@tanstack/react-query` and `@tanstack/react-router-ssr-query` and a `QueryClient` created inside `getRouter()`; off means route loaders and server functions only (`frontend-standard`: the choice is read from `package.json` later).
 - Q6 Languages -> lo, en (guess); `Domain:` government means Lao first.
-- Q7 Backend base URL, only when `repos:` has no backend role -> ask; the frontend of a backend that lives elsewhere still needs a base URL variable (`API_BASE_URL` on Start and on Next.js, server-only: the browser never calls the API).
+- Q7 Backend base URL and response standard (one real error answer of that API: `classic`, `coded`, or any other shape, which is `external`; then also ask for the samples of `frontend-i18n` `references/api-external.md` section 1, and list the missing ones under `Open questions:`), only when `repos:` has no backend role -> ask; the frontend of a backend that lives elsewhere still needs a base URL variable (`API_BASE_URL` on Start and on Next.js, server-only: the browser never calls the API).
 - Q8 UI style -> the first row of `references/ui-style.md` that fits `Domain:`, `Sector:` and the role's `note:` (read that file now; when `AGENTS.md` lacks `Domain:` or `Sector:`, ask them first, one line each), with the row's personality and dark mode; brand color -> the hex of a logo or brand guide the user names, else `starter` (the theme skill's starter primary). A style from the file's section 2 is picked only when the user names it.
 
 ## 3. Write the plan
@@ -50,6 +51,7 @@ Frontend role:
   |---|---|---|
   | `Database: <mysql \| postgres>` | top level | backend |
   | `Architecture: <clean \| package>` | top level | backend |
+  | `Response: <classic \| coded \| external>` | top level | backend (`classic` or `coded`); with Q7 the one of that API |
   | `Auth: HS256 JWT \| session token \| OIDC (<issuer>)` | `conventions:` | backend |
   | `Roles: <list>` | `conventions:` | backend |
   | `Auth transport: <bearer \| bearer-refresh \| cookie-forward>` | `conventions:` | frontend on Start |

@@ -13,7 +13,7 @@ A loader or server function that throws `new Error('internal: pg password=... ho
 
 So hiding the message in the component is not enough. Rules:
 
-1. Never let an upstream message reach a throw. In a server function catch the Go API or database error, log it with `log.error({ err }, ...)`, and throw a fixed, safe error (`new Error('Request failed')`, or a typed error with a code the UI maps to a translation).
+1. Never let an upstream message reach a throw. In a server function catch the Go API or database error, log it with `log.error({ err }, ...)`, and throw a fixed, safe error (`new Error('Request failed')`, or the code of the `AppError`, which the UI maps to a translation). A write returns the `AppError` as data instead (`failForm`, `start-server-functions` → `references/auth-bff.md`): a thrown error keeps only its message.
 2. Throw only data the user may read: a code, a field name, a safe sentence.
 3. `defaultErrorComponent` shows a translated generic text and a retry button (`reset`). It does not print `error.message`, `error.stack` or the digest.
 4. Auth failures from `globalAuth` already use a fixed message. Keep it so.

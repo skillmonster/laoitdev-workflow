@@ -22,69 +22,50 @@ Logging in this file follows the `structured-logging` contract (field names, lev
 ```ts
 // src/core/safe-action.ts
 import { createSafeActionClient, returnServerError } from 'next-safe-action'
-import { HTTPError, TimeoutError } from 'ky'
+import { HTTPError, NetworkError, TimeoutError } from 'ky'
 import { z } from 'zod'
+import { clientError, toAppError, type AppError } from '@/core/api/api-error'   // frontend-i18n references/api-errors.md
 import { getServerToken } from '@/core/api/server-token'
 import { getLogger } from '@/lib/log-context'   // structured-logging — request-bound logger
 
 /**
- * The only error shape that crosses the server→client boundary.
- * `status` mirrors the Go API's status codes so `useAPIErrorTranslator`
- * can translate it with `translateBusinessError(status, message)`.
- * Must be JSON-serializable.
+ * AppError ({ status, code, text, fields }) is the only error shape that crosses the
+ * server→client boundary; useErrorText turns it into the user's language.
+ *
+ * Typed alias for `returnServerError`. Prefer this everywhere: the bare function infers
+ * its type from the argument, so a wrong shape would compile.
  */
-export type AppServerError = {
-  status:
-    | 'INVALID_ARGUMENT'
-    | 'NOT_FOUND'
-    | 'ALREADY_EXISTS'
-    | 'UNAUTHENTICATED'
-    | 'PERMISSION_DENIED'
-    | 'INTERNAL'
-    | 'UNAVAILABLE'
-  message: string
-  details?: string[]
-}
-
-/**
- * Typed alias for `returnServerError`. Prefer this everywhere: the bare
- * function infers its type from the argument, so a typo in `status`
- * would compile while claiming to be an AppServerError.
- */
-export const returnAppError: (e: AppServerError) => never = returnServerError
+export const returnAppError: (e: AppError) => never = returnServerError
 
 export const actionClient = createSafeActionClient({
   defineMetadataSchema: () => z.object({ actionName: z.string() }),
   defaultValidationErrorsShape: 'flattened',
-  handleServerError: async (error, { metadata }): Promise<AppServerError> => {
+  handleServerError: async (error, { metadata }): Promise<AppError> => {
     // Deliberately not logging `clientInput` — it's the raw payload and may carry a
     // password or token. `structured-logging`'s redaction rules apply to actions too.
     const log = await getLogger()
     const action = metadata?.actionName
 
     if (error instanceof HTTPError) {
-      // Unlike Axios's error.response.data, ky's response body isn't parsed yet — await it.
-      const body = await error.response.json<Partial<AppServerError>>().catch(() => undefined)
-      const status = error.response.status
+      // error.data is the parsed body (ky 2). ky reads the body itself, so error.response.json() fails.
+      const appError = toAppError(error.response.status, error.data)
 
       // 5xx is ours; 4xx is usually an expected rejection the backend already logged.
-      if (status >= 500) log.error({ err: error, event: 'action.error', action }, 'action failed')
-      else log.warn({ event: 'action.rejected', action, status: body?.status }, 'action rejected')
+      if (appError.status >= 500) log.error({ err: error, event: 'action.error', action }, 'action failed')
+      else log.warn({ event: 'action.rejected', action, status: appError.status, code: appError.code }, 'action rejected')
 
-      return body?.status
-        ? { status: body.status, message: body.message ?? '', details: body.details }
-        : { status: 'INTERNAL', message: 'errors.internal.serverError' }
+      return appError
     }
 
-    // No HTTP response at all → DNS/network failure (a plain TypeError from fetch)
+    // No HTTP response at all → DNS/network failure (ky's NetworkError)
     // or ky's own request timeout — the API is unreachable, not a business failure.
-    if (error instanceof TimeoutError || error instanceof TypeError) {
+    if (error instanceof TimeoutError || error instanceof NetworkError) {
       log.error({ err: error, event: 'action.error', action }, 'action failed: api unreachable')
-      return { status: 'UNAVAILABLE', message: 'errors.unavailable.apiUnreachable' }
+      return clientError(503, 'UNAVAILABLE')
     }
 
     log.error({ err: error, event: 'action.error', action }, 'action failed unexpectedly')
-    return { status: 'INTERNAL', message: 'errors.internal.serverError' }
+    return clientError(500, 'INTERNAL')
   },
 }).use(async ({ next, metadata }) => {
   // Timing/audit middleware — runs for every action, public or authenticated.
@@ -102,7 +83,7 @@ export const actionClient = createSafeActionClient({
 export const authAction = actionClient.use(async ({ next }) => {
   const token = await getServerToken()   // src/core/api/server-token.ts — see below
   if (!token) {
-    returnAppError({ status: 'UNAUTHENTICATED', message: 'errors.unauthenticated.tokenMissing' })
+    returnAppError(clientError(401, 'UNAUTHENTICATED'))
   }
   return next({ ctx: { token } })
 })
@@ -130,7 +111,7 @@ import 'server-only'
 import ky from 'ky'
 
 export const serverKy = ky.create({
-  prefixUrl: process.env.API_BASE_URL, // server-only env var — no NEXT_PUBLIC_ prefix
+  prefix: process.env.API_BASE_URL, // server-only env var — no NEXT_PUBLIC_ prefix
   timeout: 30_000,
   retry: {
     limit: 2,
@@ -143,7 +124,9 @@ export const serverKy = ky.create({
 })
 ```
 
-> **Gotchas moving from Axios's `baseURL` to ky's `prefixUrl`:** `prefixUrl` must end with a trailing slash, and every path passed to `.get()`/`.post()`/etc. must **not** start with `/` — ky throws if it does. Keep endpoint constants slash-free (`'your-features'`, not `'/your-features'`) for the Next.js services; the Vite project's `YOUR_FEATURE_ENDPOINTS` (leading-slash style, matching Axios's `baseURL`) isn't reusable as-is here.
+> **ky 2** (checked on 2.3.0). A project still on ky 1 writes `prefixUrl` for `prefix`, gets the error body with `await error.response.clone().json()` because `error.data` does not exist, and catches `TypeError` where ky 2 throws `NetworkError`.
+>
+> **Paths have no leading slash.** Keep endpoint constants slash-free (`'your-features'`, not `'/your-features'`) for the Next.js services; the Vite project's `YOUR_FEATURE_ENDPOINTS` (leading-slash style, matching Axios's `baseURL`) isn't reusable as-is here.
 >
 > **No global interceptor for the token** (unlike `axiosInstance`, which reads `localStorage` in a request interceptor): there's no per-server-process "current user," so nothing should attach a token at the client level. Auth is attached **per request** instead — see `withAuth` below.
 
@@ -203,7 +186,7 @@ Three Axios habits that don't carry over:
 - **No separate `data` argument** — the request body goes in the options object as `json` (ky serializes it and sets the content-type header).
 - **No auto-parsed `.data`** — every call ends in `.json<T>()` (or `.text()`), since ky's methods return a `KyResponse` promise, not an already-parsed body.
 
-`.extend()` merges options rather than replacing them (headers, hooks, and `searchParams` all merge; everything else overrides), so `withAuth(token)` still inherits `serverKy`'s `prefixUrl`, `timeout`, and `retry`.
+`.extend()` merges options rather than replacing them (headers, hooks, and `searchParams` all merge; everything else overrides), so `withAuth(token)` still inherits `serverKy`'s `prefix`, `timeout`, and `retry`.
 
 The `import 'server-only'` line turns an accidental import from a client component into a build error instead of a leaked API base URL.
 
@@ -213,44 +196,33 @@ The same service is what Server Components `await` for reads, so there's exactly
 
 ## 3. Mapping backend 422s to field errors
 
-The Go API returns field-level validation as a `details` array of strings (`"name is required"`, `"email must be a valid email address"` — see `backend-error-validation`). Left alone, those land in a toast. Mapped, they land under the right input.
+The Go API answers a 422 with `errors[]`: `{ "field": "email", "tag": "email", "message": "..." }` (`backend-error-validation`; the same on both response standards). Left alone, those land in a toast. Mapped, they land under the right input.
 
 ```ts
 // src/shared/utils/action-errors.ts
 import { HTTPError } from 'ky'
+import { fieldText, toAppError } from '@/core/api/api-error'
 
 /**
- * Turn a backend 422 into next-safe-action's formatted error object.
+ * Turn a backend 422 into next-safe-action's formatted error object, in the request's language.
  * Always author errors in the *formatted* shape (`{ field: { _errors: [...] } }`);
  * the client's configured shape (flattened here) is applied afterwards.
  * Returns undefined when the error isn't a field-level validation failure,
  * so the caller can rethrow and let handleServerError take it.
- *
- * Async because, unlike Axios's already-parsed error.response.data, ky's
- * HTTPError only carries the raw Response — the body has to be awaited.
  */
-export async function toFieldErrors(
-  error: unknown,
-): Promise<Record<string, { _errors: string[] }> | undefined> {
+type Translator = { (key: string): string; has: (key: string) => boolean }
+
+export function toFieldErrors(error: unknown, t: Translator): Record<string, { _errors: string[] }> | undefined {
   if (!(error instanceof HTTPError) || error.response.status !== 422) return undefined
+  const { fields } = toAppError(422, error.data)
+  if (fields.length === 0) return undefined
 
-  // .clone() matters: a Response body is a stream and can only be read once.
-  // When this returns undefined below, the caller rethrows and handleServerError
-  // reads the same error.response again — without cloning here, that second
-  // .json() throws ("body has already been used") and the real error is lost.
-  const body = await error.response
-    .clone()
-    .json<{ details?: string[] }>()
-    .catch(() => undefined)
-  const details = body?.details
-  if (!details?.length) return undefined
-
-  return details.reduce<Record<string, { _errors: string[] }>>((acc, line) => {
-    const field = line.split(' ')[0]           // "name is required" → "name"
-    if (!field) return acc
-    acc[field] = { _errors: [...(acc[field]?._errors ?? []), line] }
-    return acc
-  }, {})
+  const out: Record<string, { _errors: string[] }> = {}
+  for (const f of fields) {
+    const text = fieldText(f, (key) => (t.has(key) ? t(key) : undefined))
+    out[f.field] = { _errors: [...(out[f.field]?._errors ?? []), text] }
+  }
+  return out
 }
 ```
 
@@ -260,13 +232,13 @@ Used in the action:
 try {
   return await yourFeatureService.create(parsedInput, ctx.token)
 } catch (error) {
-  const fieldErrors = await toFieldErrors(error)
+  const fieldErrors = toFieldErrors(error, await getTranslations())
   if (fieldErrors) return returnValidationErrors(schema, fieldErrors)
   throw error
 }
 ```
 
-The resulting messages are raw English from the backend. Translate them on the client with `translateValidationError` from `useAPIErrorTranslator`, which already pattern-matches these exact strings to `apiValidation.*` keys.
+The texts are already in the user's language (`errors.field.<tag>`, or the server's sentence when the key is missing): show them as they are, without another `t()`.
 
 > `returnValidationErrors` throws internally. Call it in the `catch`, or outside any `try` whose `catch` would swallow it.
 
@@ -282,7 +254,7 @@ Two ways, depending on whether the rule is per-client or per-action.
 export const adminAction = authAction.use(async ({ next, ctx }) => {
   const user = await getUserFromToken(ctx.token)   // cached per request
   if (user.role !== 'admin') {
-    returnAppError({ status: 'PERMISSION_DENIED', message: 'errors.permissionDenied.generic' })
+    returnAppError(clientError(403, 'FORBIDDEN'))
   }
   return next({ ctx: { user } })   // merges with { token }
 })
@@ -302,7 +274,7 @@ defineMetadataSchema: () => z.object({
   if (metadata.requiredRole) {
     const user = await getUserFromToken(ctx.token)
     if (user.role !== metadata.requiredRole) {
-      returnAppError({ status: 'PERMISSION_DENIED', message: 'errors.permissionDenied.generic' })
+      returnAppError(clientError(403, 'FORBIDDEN'))
     }
   }
   return next()
@@ -321,7 +293,7 @@ export const updatePost = authAction
   .useValidated(async ({ parsedInput, ctx, next }) => {
     const post = await postService.getById(parsedInput.postId, ctx.token)
     if (post.authorId !== ctx.user.id) {
-      returnAppError({ status: 'PERMISSION_DENIED', message: 'errors.permissionDenied.notOwner' })
+      returnAppError(clientError(403, 'NOT_OWNER'))
     }
     return next({ ctx: { post } })
   })
@@ -334,9 +306,9 @@ Chaining rules TypeScript enforces: `.useValidated()` requires a prior `.inputSc
 
 ## 5. Typing the server error union
 
-`result.serverError`'s type on the client is inferred from `handleServerError`'s **return type**. Annotating it (`: AppServerError` above) is what makes `error.serverError.status` autocomplete and narrow in the component. Without the annotation you get `string` and every call site starts guessing.
+`result.serverError`'s type on the client is inferred from `handleServerError`'s **return type**. Annotating it (`: AppError` above) is what makes `error.serverError.status` autocomplete and narrow in the component. Without the annotation you get `string` and every call site starts guessing.
 
-`returnServerError` is generic and infers from its argument, so it does *not* check against that type by itself — which is exactly why `returnAppError` exists. Use it everywhere; the alternatives (`returnServerError<AppServerError>({…})` or `satisfies AppServerError`) work but rely on discipline at every call site.
+`returnServerError` is generic and infers from its argument, so it does *not* check against that type by itself — which is exactly why `returnAppError` exists. Use it everywhere; the alternatives (`returnServerError<AppError>({…})` or `satisfies AppError`) work but rely on discipline at every call site.
 
 ---
 

@@ -1,16 +1,16 @@
 ---
 name: backend-standard
 description: >-
-  The hub skill for Go backends on Fiber (v2, v3) or Echo v5. Two routers: the web framework from go.mod, and the architecture (clean: handler → service → repository; package: one Go package per business subject) from AGENTS.md; each names the one reference to read. Holds the shared rules: Effective Go naming, middleware order, where tests go, helper reuse, boundary smells, and the bootstrap procedure with starter files in assets/. Use it whenever you structure a Go backend, decide where logic belongs, place or reuse a shared helper, scaffold a project, set up config, DB or middleware, add a module, or check layer boundaries, even when the user only says "where should this go", "clean architecture", "package by feature", "set up Fiber", "set up Echo" or names a handler, service or repository. All other backend-* skills build on it.
+  The hub skill for Go backends on Fiber (v2, v3) or Echo v5. Three routers: the web framework from go.mod, and from AGENTS.md the architecture (clean: handler → service → repository; package: one Go package per business subject) and the response standard (classic: general error words; coded: a registry of 7-digit codes); each names the one reference to read. Holds the shared rules: Effective Go naming, middleware order, where tests go, helper reuse, boundary smells, and the bootstrap procedure with starter files in assets/. Use it whenever you structure a Go backend, decide where logic belongs, place or reuse a shared helper, scaffold a project, set up config, DB or middleware, add a module, or check layer boundaries, even when the user only says "where should this go", "clean architecture", "package by feature", "set up Fiber", "set up Echo" or names a handler, service or repository. All other backend-* skills build on it.
 ---
 
 # Backend Standard (Go)
 
-The organizing idea: **each piece of code has one job, and dependencies point in one direction.** Two choices are
-made once per project and never mixed inside it: the **web framework** and the **architecture**. They are
-independent: any framework works with either architecture, and SQL, errors, logging and validation are the same in all.
+The organizing idea: **each piece of code has one job, and dependencies point in one direction.** Three choices are
+made once per project and never mixed inside it: the **web framework**, the **architecture** and the **response
+standard**. They are independent: each works with every one of the others, and SQL, logging and validation are the same in all.
 
-This skill owns both routers, the shared rules and bootstrap. Everything else lives in sibling skills:
+This skill owns the three routers, the shared rules and bootstrap. Everything else lives in sibling skills:
 
 - **backend-mysql** or **backend-postgres** — Squirrel queries, schema, migrations, transactions.
   Pick by engine: `backend-postgres` when `AGENTS.md` has `Database: postgres` or `go.mod` requires
@@ -28,9 +28,9 @@ This skill owns both routers, the shared rules and bootstrap. Everything else li
 
 | `go.mod` requires | Name | Read | Samples in sibling skills | Starter files |
 |---|---|---|---|---|
-| `github.com/gofiber/fiber/v3` | `fiber-v3` | `references/fiber-v3.md` | `http-fiber` files | `assets/common/` + `assets/fiber-v3/` |
-| `github.com/labstack/echo/v5` | `echo-v5` | `references/echo-v5.md` | `http-echo` files | `assets/common/` + `assets/echo-v5/` |
-| `github.com/gofiber/fiber/v2` | `fiber-v2` | `references/fiber-v2.md`, then `fiber-v3.md` through its table | `http-fiber` files through the same table | `assets/common/` + `assets/fiber-v2/` |
+| `github.com/gofiber/fiber/v3` | `fiber-v3` | `references/fiber-v3.md` | `http-fiber` files | `assets/common/` + `assets/fiber-v3/` + `assets/response/` |
+| `github.com/labstack/echo/v5` | `echo-v5` | `references/echo-v5.md` | `http-echo` files | `assets/common/` + `assets/echo-v5/` + `assets/response/` |
+| `github.com/gofiber/fiber/v2` | `fiber-v2` | `references/fiber-v2.md`, then `fiber-v3.md` through its table | `http-fiber` files through the same table | `assets/common/` + `assets/fiber-v2/` + `assets/response/` |
 | no `go.mod` yet | the answer `/project-scaffold` got; `fiber-v3` when nobody was asked | as above | as above | as above |
 | two of them, Echo v4, or another major | | Stop. Report the require lines and ask which rules to follow. | | |
 
@@ -62,6 +62,26 @@ No such line:
 the team already works this way. `package` when the project has several subjects with their own rules and states
 (booking, payment, approval), or several people each owning a subject. Do not convert an existing project as part of a
 feature.
+
+## Response router: read before writing an answer or an error
+
+`Response:` in `AGENTS.md` decides what every answer looks like. Read only the file it names.
+
+| `Response:` | Read | An error |
+|---|---|---|
+| `classic` | `references/response-classic.md` | `{ "message": "user with this email already exists", "code": "CONFLICT" }` |
+| `coded` | `references/response-coded.md` | `{ "code": "4090101", "message": "USER_EMAIL_ALREADY_EXISTS", "detail": "This e-mail is already in use." }` |
+
+- `external`: somebody else designed this API and it follows neither. The clients adapt to it (`frontend-i18n` `references/api-external.md`).
+  Go code of such an API keeps the errors and answers its handlers already have: read none of the two files, and bring in no
+  `internal/errors`.
+- No such line: `internal/errors/codes.go` exists → `coded`; anything else → `classic`. An empty repo → `classic`, unless the user chose.
+- The samples of the sibling skills are written in `classic`. On `coded`, replace their calls by the table at the end of `response-coded.md`; a call that is left does not compile.
+- `python3 <plugin-root>/tools/check-response.py <repo>` names the standard and fails on a mix or on an answer
+  written by hand. Run it before you finish any change to Go code.
+- **Which one for a new project.** `coded` when clients need to tell one rule from another (several clients, many business rules, texts in
+  several languages, partners who integrate). `classic` when the kind of error is enough. Never convert an existing API as part of a feature:
+  it breaks every client that reads `code` or shows `message`.
 
 ---
 
@@ -202,4 +222,5 @@ Both architectures; `arch-package.md` adds its own.
 | Handler calls an unexported helper defined in another handler file | Hidden coupling; one Go package makes it compile | Move it to `utils`, update the callers |
 | Two helpers that differ only by a constant or a name | Copies drift apart | One function with a parameter |
 | Code or a call of another web framework | Compiles and misbehaves, or pulls in a second server | `tools/check-framework.sh`; the framework's own reference |
+| An answer written by hand (`c.JSON` with `message` or `code`, a framework error), or a call of the other response standard | Leaves the one shape clients parse | `tools/check-response.py`; the helpers of the project's standard |
 | Handler reads body, query or path input and skips `ValidateRequest` | Unvalidated input reaches the service | Bind into a DTO and validate (backend-error-validation) |

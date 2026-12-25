@@ -4,7 +4,7 @@ Latest patch on this major: check with `go list -m -versions github.com/gofiber/
 
 Import `github.com/gofiber/fiber/v3`. `fiber.Ctx` is an interface: handlers and helpers take `fiber.Ctx`, never `*fiber.Ctx`. Built-in middleware is `github.com/gofiber/fiber/v3/middleware/...`.
 
-Starter files: `assets/common/` and `assets/fiber-v3/`. Samples of the sibling skills: their `http-fiber` files are written for this major; copy them as they are. Do not read `fiber-v2.md`, `echo-v5.md` or an `http-echo` file.
+Starter files: `assets/common/`, `assets/fiber-v3/` and one folder of `assets/response/`. Samples of the sibling skills: their `http-fiber` files are written for this major; copy them as they are. Do not read `fiber-v2.md`, `echo-v5.md` or an `http-echo` file.
 
 Docs: [What's new in v3](https://docs.gofiber.io/next/whats_new/).
 

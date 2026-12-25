@@ -16,6 +16,10 @@ description: >-
 
 The rules here are the same on every framework. The calls that bind a body, a query and a path are in the framework reference that `backend-standard` selects from `go.mod` (`references/fiber-v3.md`, `fiber-v2.md` or `echo-v5.md`, section "Binding"). Read that one only.
 
+## Response standard
+
+`Response:` in `AGENTS.md` (`backend-standard`, "Response router") says how an answer looks: `classic` (a sentence and a general word) or `coded` (a 7-digit code, a name and a sentence). Read its one reference before you write an error: `backend-standard` `references/response-classic.md` or `references/response-coded.md`. The rules here hold for both. The samples here are `classic`; on `coded` the table at the end of its reference gives each call.
+
 Errors are part of the API contract just like success payloads. The rules here exist to make errors
 **predictable** (same shape and status for the same kind of problem, everywhere) and **safe** (a
 client never sees a SQL string, a table name, or a constraint). The service is the security
@@ -34,9 +38,8 @@ error — so the kind of failure determines the status code deterministically:
 | `BusinessError` | **400** | The body is not JSON, or a rule says "no": already cancelled, on loan, has dependents |
 | `InternalError` | **500** | DB/server failure — the catch-all for unexpected |
 
-Constructor style: `errors.EntityNotFound("User", id)`, `errors.EntityExists("User", "email")`,
-`errors.NewBusinessError(...)`, `errors.NewInternalError(...)`. Each carries a **plain-language**
-message safe to show a user.
+The constructors are in the reference of the standard. Each error carries a **plain-language**
+sentence safe to show a user (`message` on `classic`, `detail` on `coded`).
 
 Status codes that trip people up: **201** for create, **200** for get/update, **200 or 204** for
 delete, **422** (not 400) for field validation.
@@ -73,19 +76,9 @@ Logging detail lives in **backend-logging**; the rule here is *what crosses the 
 
 ## Error response body
 
-One shape for every error, so clients parse it once:
-
-```json
-{
-  "message": "human-readable summary",
-  "code": "MACHINE_CODE",
-  "errors": [ { "field": "email", "message": "..." } ]
-}
-```
-
-`errors[]` is populated only for validation (422). Standard codes: `BAD_REQUEST`, `UNAUTHORIZED`,
-`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`, `VALIDATION_FAILED`. `message`
-must be plain language — never `err.Error()` from the DB.
+One shape for every error, so clients parse it once: the body of the project's standard. In both, `code` is what a
+client compares, the sentence is plain language and never `err.Error()` from the DB, and `errors[]` is there only for
+validation (422).
 
 ## Request validation
 
@@ -101,13 +94,9 @@ Keep those two distinct.
 **422 response** carries the offending fields:
 
 ```json
-{
-  "message": "validation failed",
-  "code": "VALIDATION_FAILED",
-  "errors": [
-    { "field": "email", "tag": "email", "message": "email must be a valid email address" }
-  ]
-}
+"errors": [
+  { "field": "email", "tag": "email", "message": "email must be a valid email address" }
+]
 ```
 
 ### Validation tags
@@ -158,14 +147,14 @@ error handler (`utils.ErrorHandler`, set in `main`), which maps a typed error to
 status and body, a framework error (404, 405, 413) to the same body shape, and
 anything else to a generic 500. Because the handler returns the error, the request log line
 carries it as `err` (structured-logging); no handler or middleware writes an error body itself.
-Direct cases use the typed constructors: `errors.Unauthorized(...)`, `errors.Forbidden(...)`,
-`errors.EntityNotFound(...)`, `errors.EntityExists(...)`, `errors.NewBusinessError(...)`.
+Direct cases use the typed constructors of the standard.
 
 ## Pitfalls
 
 **❌ Don't**
 - Return raw `err` or `%w`-wrap an error that reaches the client (leaks SQL/schema)
-- Put DB text in `message`
+- Put DB text in `message` or `detail`
+- Write an answer by hand or return a framework error (`tools/check-response.py` finds it)
 - Use 400 for field validation (it's 422) or 200 for a create (it's 201)
 - Log the error again in the handler after the service logged it
 - Return an untyped `error` from the service

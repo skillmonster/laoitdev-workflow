@@ -152,7 +152,7 @@ class _FollowingEventView extends StatelessWidget {
 - The exhaustive `switch` on the sealed state is mandatory: the compiler then forces every state to be drawn.
 - Narrow rebuilds with `buildWhen`, `BlocSelector` or `context.select` when a builder holds a list or more than about 15 widgets and only part of the state changes.
 - Read in callbacks with `context.read<X>()`; in `build` with `context.watch`/`BlocBuilder`. Never `context.read` inside `build` to display data.
-- Show errors with `failure.messageKey.tr` once `Failure` is migrated; until then `failure.message` (`flutter-app-standard` G1).
+- Show errors with `failure.messageKey.tr` once `Failure` is migrated; until then `failure.message` (`flutter-app-standard` G1). With an API on `Response: coded` there is no "until then": `message` is a name there (`flutter-app-architecture`, "API errors").
 - Route arguments (transition): the page reads `Get.arguments`, then `create: (_) => dp<EventDetailCubit>()..load(eventId)`.
 - A modal route (dialog, bottom sheet) that needs the parent's bloc gets `BlocProvider.value(value: context.read<X>(), child: ...)`.
 - A page inside a tab shell (`MainPage`) is removed from the tree when its tab is not selected (the shell draws `if (index == n)`), so a page-level `BlocProvider` reloads on every tab switch and `AutomaticKeepAliveClientMixin` does not help. Default: create the cubit in the tab page, accept the reload, and record it under `Open questions` of the done file. Keeping state across tabs needs the shell itself migrated to a cubit, which is its own task (a shell that is still a `GetxController` must not host a bloc).

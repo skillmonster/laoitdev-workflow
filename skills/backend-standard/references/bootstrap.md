@@ -25,15 +25,15 @@ Set things up bottom-up so each piece has what it depends on:
 ## Bundled starter files
 
 `assets/common/` holds the files that know no web framework; `assets/fiber-v2/`, `assets/fiber-v3/` and `assets/echo-v5/`
-hold one full set each of the files that do. A project gets `common` plus one of them, never files of two. Run
-`<plugin-root>/tools/scaffold-be.sh <target dir> <module path> <fiber-v2|fiber-v3|echo-v5> <mysql|postgres>`, which copies them, picks the
+hold one full set each of the files that do; `assets/response/classic/` and `assets/response/coded/` hold the errors and
+answers of one response standard each. A project gets `common`, one framework and one response standard, never files of two. Run
+`<plugin-root>/tools/scaffold-be.sh <target dir> <module path> <fiber-v2|fiber-v3|echo-v5> <mysql|postgres> [classic|coded]` (default `classic`), which copies them, picks the
 database files and replaces `{module}`. The starter is the same for both architectures: it has no feature yet.
 
 | `assets/common/` | Provides |
 |---|---|
 | `internal/config/config.go` | `Config` struct + `Load()` from env with defaults |
 | `internal/database/db.go` | `Connect(cfg)` → `*sql.DB` with pool limits, timeouts + ping, `ErrInfo(err)` for `utils.ErrField` (MySQL). Postgres: `db_postgres.go` (`*pgxpool.Pool`, connect timeout, `statement_timeout`) becomes `db.go`, `db_postgres_test.go` becomes `db_test.go`, and the defaults of `DB_PORT` and `DB_USER` become `5432` and `postgres` |
-| `internal/errors/errors.go` | typed errors with status, code and safe message; `EntityNotFound`, `EntityExists`, `NewValidationError`, `NewBusinessError`, `Unauthorized`, `Forbidden`, `NewInternalError` |
 | `internal/utils/validate.go` | `NewValidator`, `ValidateRequest` (typed 422 with `errors[]`, field names from the binding tags; a NUL or broken UTF-8 in any string is a 422; the `maxbytes` tag) |
 | `internal/utils/like.go` | `LikeContains`: the escaped pattern of a search filter |
 | `internal/utils/request.go` | `Optional[T]` (absent vs null vs value), `PathID` |
@@ -47,10 +47,19 @@ database files and replaces `{module}`. The starter is the same for both archite
 | `internal/middleware/logging.go` | one line per request (`event: http.request`, route pattern, `status`, `duration_ms`, level by status), request logger with `request_id` into the context |
 | `internal/middleware/recover.go` | panic recovery (panic logged through `ErrField`) |
 | `internal/utils/logging.go` | `Logger(ctx)`, `WithLogger`, `ErrField`, `ActorField`, `StatusOf`: the `structured-logging` contract in zap |
-| `internal/utils/errors.go` | `ErrorHandler` (the one error body, set in `main`) and `HandleError(c, err)` |
-| `internal/utils/response.go` | `FlatSuccessObject` / `FlatSuccessCreated` / `FlatSuccess` / `FlatSuccessArray` (success only) |
 | `internal/utils/pagination.go` | `ParsePagination` (typed 422 out of range or non-numeric), `NewPageMeta` (camelCase keys) |
 | `internal/utils/context.go` | `GetUserIDAsInt/AsString` (extend with project getters) |
+
+| `assets/response/<standard>/` | Provides |
+|---|---|
+| `internal/errors/errors.go` | typed errors with status, code and safe text; the constructors are in the reference of the standard (`response-classic.md`, `response-coded.md`) |
+| `internal/errors/codes.go` | `coded` only: the registry and the common codes (test beside it) |
+| `internal/utils/errors.go` | `ErrorHandler` (the one error body, set in `main`) and `HandleError(c, err)` |
+| `internal/utils/response.go` | the `FlatSuccess*` helpers (success only) |
+| `internal/utils/validate_as.go` | `coded` only: `ValidateAs`, a 422 with the code of the module |
+
+The files of `common` and of a framework serve both standards, so they answer only through `apperr.Internal()`,
+`apperr.Unauthenticated()` and `apperr.NewValidationError(fields...)`, which both define.
 
 **Replace, don't keep as-is:**
 - **`middleware/auth.go`** — stub reads a header and stuffs a fake user id into the framework context. Replace

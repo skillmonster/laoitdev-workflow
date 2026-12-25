@@ -72,7 +72,7 @@ log.Error("user fetch failed",
 )
 
 // Service, expected not-found: no log. The request line carries err and path_id.
-return nil, errors.EntityNotFound("User", id)
+return nil, errors.EntityNotFound("User", id) // Response: classic; on coded see backend-standard, "Response router"
 ```
 
 Include on every line: `request_id` and `actor_id` (both come from the request logger, which `Auth`

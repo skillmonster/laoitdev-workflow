@@ -26,6 +26,11 @@ func FlatSuccessCreated(c *echo.Context, message, key string, obj interface{}) e
 	})
 }
 
+// FlatSuccessMessage answers without an entity (a delete, a logout): {"message":...}.
+func FlatSuccessMessage(c *echo.Context, message string) error {
+	return c.JSON(http.StatusOK, map[string]any{"message": message})
+}
+
 // FlatSuccessArray returns a bare named array: {"message":..., "<key>": [...]}.
 func FlatSuccessArray(c *echo.Context, message, key string, arr interface{}) error {
 	return c.JSON(http.StatusOK, map[string]any{
