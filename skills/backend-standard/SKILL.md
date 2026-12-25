@@ -1,17 +1,16 @@
 ---
 name: backend-standard
 description: >-
-  The hub skill for Go + Fiber backends: layering (handler → service → repository), package layout, Effective Go naming, the new-module checklist, and the bootstrap procedure with starter files in assets/. Has a Fiber version router: read go.mod, then only references/v2.md or v3.md. Use it whenever you structure a Go backend, decide which layer logic belongs in, place or reuse a shared helper, scaffold a project, set up config, DB or middleware, add a module, or check layer boundaries, even when the user only says "where should this go", "clean architecture", "set up Fiber" or names a handler, service or repository. All other backend-* skills build on it.
+  The hub skill for Go backends on Fiber (v2, v3) or Echo v5. Two routers: the web framework from go.mod, and the architecture (clean: handler → service → repository; package: one Go package per business subject) from AGENTS.md; each names the one reference to read. Holds the shared rules: Effective Go naming, middleware order, where tests go, helper reuse, boundary smells, and the bootstrap procedure with starter files in assets/. Use it whenever you structure a Go backend, decide where logic belongs, place or reuse a shared helper, scaffold a project, set up config, DB or middleware, add a module, or check layer boundaries, even when the user only says "where should this go", "clean architecture", "package by feature", "set up Fiber", "set up Echo" or names a handler, service or repository. All other backend-* skills build on it.
 ---
 
-# Backend Standard (Go + Fiber)
+# Backend Standard (Go)
 
-The organizing idea: **each layer has one job, and dependencies point in one direction.** When logic
-lands in the right layer, endpoints stay small, business rules stay testable, and swapping the
-database or transport never ripples outward. Most backend bugs trace back to a layer doing something
-that belongs to another.
+The organizing idea: **each piece of code has one job, and dependencies point in one direction.** Two choices are
+made once per project and never mixed inside it: the **web framework** and the **architecture**. They are
+independent: any framework works with either architecture, and SQL, errors, logging and validation are the same in all.
 
-This skill owns layers, layout, and bootstrap. Everything else lives in sibling skills:
+This skill owns both routers, the shared rules and bootstrap. Everything else lives in sibling skills:
 
 - **backend-mysql** or **backend-postgres** — Squirrel queries, schema, migrations, transactions.
   Pick by engine: `backend-postgres` when `AGENTS.md` has `Database: postgres` or `go.mod` requires
@@ -20,25 +19,49 @@ This skill owns layers, layout, and bootstrap. Everything else lives in sibling 
 - **backend-error-validation** — typed errors, status codes, request validation
 - **backend-logging** — structured logging with zap
 - **backend-crud** — implement Create/Read/Update/Delete/List endpoints end-to-end
+- **backend-auth** — login, tokens, role gate
 - **backend-file-upload** — multipart upload, S3 integration
 
 ---
 
-## Fiber version router — read before writing handlers
+## Framework router: read before writing HTTP code
 
-This skill supports Fiber **v2** and **v3**. The module's major decides which rules apply. Sibling skills (`backend-crud`, `backend-error-validation`, `backend-file-upload`, `structured-logging`) show the v2 shape; the file below says whether to copy that shape or rewrite it.
+| `go.mod` requires | Name | Read | Samples in sibling skills | Starter files |
+|---|---|---|---|---|
+| `github.com/gofiber/fiber/v3` | `fiber-v3` | `references/fiber-v3.md` | `http-fiber` files | `assets/common/` + `assets/fiber-v3/` |
+| `github.com/labstack/echo/v5` | `echo-v5` | `references/echo-v5.md` | `http-echo` files | `assets/common/` + `assets/echo-v5/` |
+| `github.com/gofiber/fiber/v2` | `fiber-v2` | `references/fiber-v2.md`, then `fiber-v3.md` through its table | `http-fiber` files through the same table | `assets/common/` + `assets/fiber-v2/` |
+| no `go.mod` yet | the answer `/project-scaffold` got; `fiber-v3` when nobody was asked | as above | as above | as above |
+| two of them, Echo v4, or another major | | Stop. Report the require lines and ask which rules to follow. | | |
 
-1. Take the major from `Resolved stack` in `00-brief.md` when it names Fiber. Otherwise read the require line in `go.mod`.
-2. Read the matching file **before writing any Fiber code**, and do not read the other one:
+- `bash <plugin-root>/tools/check-framework.sh <repo>` prints the name, and fails on an import of another framework
+  or on a call that means something else on Echo. Run it before you finish any change to Go code.
+- **Never mix.** Read no reference, sample or starter of another framework, and never translate one by hand: `c.Get`,
+  `c.Set` and `c.Path` exist on both and mean different things.
+- `Resolved stack` in `00-brief.md` names the framework when there is a plan. A project's `conventions:` and its
+  existing handlers outrank this skill. Do not change the framework or its major, and do not rewrite existing
+  handlers, as a side effect of a task.
 
-| `go.mod` | Read | Starter files |
+## Architecture router: read before placing code
+
+`Architecture:` in `AGENTS.md` decides. Read only the file it names.
+
+| `Architecture:` | Read | Layout |
 |---|---|---|
-| `github.com/gofiber/fiber/v2` | `references/v2.md` | `assets/` |
-| `github.com/gofiber/fiber/v3` | `references/v3.md` | version-neutral files in `assets/`, Fiber files in `assets/v3/` |
-| no `go.mod` yet (a new module) | `references/v3.md` | same as v3. Set the `go` line as "Go version" says |
-| both majors, or any other major | Stop. Report the require line and ask which rules to follow. |
+| `clean` | `references/arch-clean.md` | by layer: `handlers/`, `service/`, `repository/`, `models/` |
+| `package` | `references/arch-package.md` | by subject: `internal/booking/` with its types, rules and SQL; HTTP in `internal/server/` |
 
-3. A project's `conventions:` in `AGENTS.md` and its existing handlers outrank this skill. Do not change the Fiber major, and do not rewrite existing handlers onto the other major, as a side effect of a task.
+No such line:
+
+- The repo has `internal/handlers`, `internal/service` and `internal/repository` (or the same under other names) →
+  `clean`. It has subject packages that hold both a service and its SQL → `package`. Say which one you found.
+- It shows both, or neither, and has code → ask; never start a second layout beside the first.
+- An empty repo → `clean`, unless the user chose.
+
+**Which one for a new project.** `clean` when most of the work is create, read, update and list, with few rules, or when
+the team already works this way. `package` when the project has several subjects with their own rules and states
+(booking, payment, approval), or several people each owning a subject. Do not convert an existing project as part of a
+feature.
 
 ---
 
@@ -48,91 +71,7 @@ Latest stable is **1.27.3** (released 2026-10-19).
 
 - A new module sets its `go` line to the newest version the local toolchain runs (`go version`), 1.27.3 when it has it. When the toolchain is older, use that version and record the gap in the plan header's `Version gaps`; never set a `go` line the local `go` cannot build.
 - An existing module keeps the `go` line it already has. Do not bump it as a side effect of a task.
-- Fiber v3's own module requires Go 1.26 or newer. A Fiber v2 module may stay on an older `go` line.
-
----
-
-## The three layers
-
-Dependencies flow **one way**. A layer may call the layer below it, never the layer above.
-
-```
-Handler  →  Service  →  Repository  →  Database
-(HTTP)      (rules)     (SQL only)
-```
-
-**Handler** — the HTTP boundary. Parse and validate the request, pull context (auth user, etc.),
-call one service method, format the response. No business rules, no SQL. If a handler is making
-decisions about *what should happen*, that decision belongs in the service.
-
-**Service** — the business logic. Orchestrate repositories, enforce rules (exists checks, duplicate
-checks, cascade rules), manage transactions. The only layer that decides *what is allowed* and *in
-what order*. Owns the security boundary: logs raw errors and returns **typed, user-safe errors** —
-never a raw SQL error — to the handler. See backend-error-validation.
-
-**Repository** — database access only. Build queries with Squirrel, execute, scan into models,
-return. No business logic and **no logger** — a repository reports problems by returning an error to
-the service. Keeping the repo logger-free stops logging from being scattered across layers.
-
-### Why one-directional flow matters
-
-Because the repository knows nothing about HTTP and the service knows nothing about Fiber, you can
-unit-test business rules with a fake repository, and you can change response shapes without touching
-a query. When someone puts a `c.JSON(...)` in a service or a business `if` in a handler, that
-property breaks — flag it.
-
----
-
-## Folder / package layout
-
-The executable entrypoint lives under `cmd/{app}/main.go`, never as a standalone `main.go` at the
-repo root. `main` is a thin **composition root**: it wires config, logger, DB, middleware, and
-routes — no business logic. Everything else lives under `internal/`, grouped by **layer**:
-
-```
-{module}/
-  cmd/
-    api/main.go              entrypoint — composition root only
-  internal/
-    errors/errors.go         typed errors: status + code + safe message (backend-error-validation)
-    config/config.go         typed env config
-    database/db.go           *sql.DB pool + ping, ErrInfo (driver error without row values)
-    middleware/
-      request_id.go          X-Request-Id: keep a UUID, else mint one
-      logging.go             request logging
-      recover.go             panic recovery
-      auth.go                auth middleware (stub in assets — replace)
-    utils/
-      response.go            FlatSuccessObject / FlatSuccess / FlatSuccessArray (success envelope only)
-      errors.go              ErrorHandler (the one error body, set in fiber.Config) + HandleError
-      validate.go            NewValidator / ValidateRequest (typed 422 with errors[])
-      pagination.go          ParsePagination / NewPageMeta
-      context.go             GetUserIDAsInt / GetUserIDAsString (+ your getters)
-      logging.go             Logger(ctx) / ErrField / ActorField: the structured-logging contract in zap
-      request.go             shared request parsing: PathID, query/body field helpers, Optional[T]
-    handlers/                HTTP handlers        — user_handler.go, product_handler.go
-    service/                 business logic       — user_service.go, product_service.go
-    repository/              database access      — user_repository.go, product_repository.go
-    models/                  DTOs + entities      — user.go, product.go
-    routes.go                central route registration
-  migrations/
-    001_init.sql
-```
-
-Keep `config/`, `database/`, `middleware/`, `utils/` free of business rules — shared plumbing every
-feature reuses. Name files by entity and layer (`user_service.go`), so a feature reads as
-`user_handler.go` → `user_service.go` → `user_repository.go` → `models/user.go`.
-
-**A feature that outgrows its layer gets a subpackage.** When one feature has more than about 10
-code files in one layer folder, move them into a subpackage of that layer, along with their tests:
-`internal/service/dashboard_*.go` → `internal/service/dashboard/`. Other layers stay flat until
-they cross the line too. A subpackage never imports its parent layer package (`service/dashboard`
-must not import `service`). If it needs something from there, move that piece into the
-subpackage or into `models`. The import goes one way only: the parent may import the subpackage.
-The 10-file line is our own rule. Go doesn't set one.
-
-DTOs, entity structs, response DTOs, and constants for an entity all live in one file:
-`internal/models/{entity}.go`.
+- Fiber v3 requires Go 1.26 or newer, Echo v5 requires 1.25. A Fiber v2 module may stay on an older `go` line.
 
 ---
 
@@ -142,17 +81,15 @@ No `go.mod` or `cmd/api` yet? Read `references/bootstrap.md` (bootstrap order, s
 
 ## Middleware order
 
-Order matters — request id and logging outermost so every request gets its one line (a panic unwinds through an inner logger without a line), recovery next, auth on protected groups:
+Order matters: request id and logging outermost so every request gets its one line (a panic unwinds through an
+inner logger without a line), recovery next, auth on protected groups. The starter's `main.go` has it in this order:
 
-```go
-app.Use(middleware.RequestID())            // adopt an X-Request-Id that is a UUID, else generate one
-app.Use(middleware.RequestLogger(logger))  // one line per request, request logger into ctx
-app.Use(middleware.Recover())              // catch panics → 500, logged through the request logger
-app.Use(helmet.New())                      // security headers (nosniff, frame, referrer); free
-app.Use(cors.New(cors.Config{AllowOrigins: cfg.CORSAllowOrigins})) // the SPA's origin; CORS_ALLOW_ORIGINS, v3 takes []string
-// public routes here
-api := app.Group("/api/v1", middleware.Auth()) // protected group; Auth adds actor_id to the request logger
-```
+1. `middleware.RequestID()`: adopt an `X-Request-Id` that is a UUID, else generate one
+2. `middleware.RequestLogger(logger)`: one line per request, request logger into the context
+3. `middleware.Recover()`: panics become a 500, logged through the request logger
+4. the framework's security headers, then its CORS with `CORS_ALLOW_ORIGINS`
+5. public routes
+6. the `/api/v1` group with `middleware.Auth()`, which adds `actor_id` to the request logger
 
 ---
 
@@ -171,23 +108,9 @@ api := app.Group("/api/v1", middleware.Auth()) // protected group; Auth adds act
 
 ---
 
-## Adding a new module — checklist
-
-Build bottom-up so each layer compiles against something real:
-
-1. **Model** — `internal/models/{entity}.go` (DTOs + entity, values vs pointers, `json`+`db` tags)
-2. **Repository** — `internal/repository/{entity}_repository.go` (Squirrel, no logger)
-3. **Service** — `internal/service/{entity}_service.go` (exists/duplicate checks, typed errors)
-4. **Handler** — `internal/handlers/{entity}_handler.go` (thin HTTP layer)
-5. **Routes** — register in `internal/routes.go`
-6. **Docs** — Swagger/OpenAPI annotations
-7. **Tests** — per layer
-
-For the concrete code of steps 1–5, use **backend-crud**.
-
 ## Context extraction
 
-Handlers read request context through typed helpers in `internal/utils`, not raw `c.Locals(...).(T)`:
+Handlers read request context through typed helpers in `internal/utils`, never by asserting a type on the framework context:
 
 ```go
 userID, err := utils.GetUserIDAsInt(c) // warns through the request logger itself
@@ -200,9 +123,9 @@ Add project-specific getters (`GetTenantID`, `GetRole`, …) alongside it in `in
 
 ## Testing
 
-- **Service** — unit tests with a fake/mock repository (most tests live here).
-- **Repository** — integration tests against a real (or containerized) database.
-- **Handler** — tests with a mocked service, asserting status codes and response shape.
+- **Rules** — unit tests. `clean`: the service with a fake repository. `package`: the methods of the type. Most tests live here.
+- **SQL** — integration tests against a real (or containerized) database.
+- **Handler** — tests through the whole app, asserting status codes and response shape.
 - Table-driven tests, named by behavior: `TestCreateUser_DuplicateEmail`.
 
 ### Where test files go
@@ -213,8 +136,8 @@ Go's own rule (go.dev/doc/code#Testing, pkg.go.dev/testing): a test is a `_test.
 | Test | File | Package |
 |---|---|---|
 | Unit test of `x.go` | `x_test.go` next to it: `internal/service/user_service.go` → `internal/service/user_service_test.go` | `service` (same package) when it needs unexported code; else `service_test` |
-| Handler (mocked service, `app.Test`) | `internal/handlers/user_handler_test.go` | `handlers_test` |
-| Repository against a real DB | `internal/repository/user_repository_test.go`, first line `//go:build integration` | `repository` |
+| Handler, through the app | `internal/handlers/user_handler_test.go` (`package`: `internal/server/user_test.go`) | `handlers_test` (`server_test`) |
+| SQL against a real DB | `internal/repository/user_repository_test.go` (`package`: `internal/user/service_integration_test.go`), first line `//go:build integration` | the same package |
 | Whole router through HTTP (route wiring, middleware order) | next to the code that builds the router, `//go:build integration` when it needs a DB | that package |
 | Fixtures (JSON, SQL, golden files) | `testdata/` inside the package directory; the go tool ignores that folder | — |
 | Fakes and helpers shared by 2+ packages | `internal/testutil/` (a normal package; only `_test.go` files import it) | `testutil` |
@@ -239,8 +162,8 @@ Rules:
 
 ## Shared helpers — reuse before you write
 
-Handlers, services and repositories each share one Go package, so an unexported function in one
-file can be called from every other file in that package. That compiles, hides duplication, and
+In `clean` all handlers share one Go package (services and repositories too), and in `package` all of
+`server/` does, so an unexported function in one file can be called from every other file in that package. That compiles, hides duplication, and
 couples features to each other. Rules:
 
 - **Search first.** Before writing any function that is not specific to the feature (parsing a
@@ -264,16 +187,19 @@ couples features to each other. Rules:
 
 ## Layer-boundary smells to catch in review
 
+Both architectures; `arch-package.md` adds its own.
+
 | Smell | Why it's wrong | Fix |
 |---|---|---|
-| Raw SQL string in a repository | Unchecked text, copied by the next query | Squirrel; `references/squirrel-recipes.md` |
-| SQL or Squirrel in a handler/service | DB access is the repository's job | Move to repository |
-| Business `if` / rule in a handler | Handlers only marshal HTTP | Move to service |
-| `c.JSON` / Fiber types in a service | Services know nothing about transport | Return data/error; let handler format |
-| Logger in a repository | Logging is centralized in service/handler | Return the error; service logs it |
+| Raw SQL string | Unchecked text, copied by the next query | Squirrel; `references/squirrel-recipes.md` |
+| SQL or Squirrel in a handler/service | DB access is the repository's job | Move to the repository (`package`: `sql.go`) |
+| Business `if` / rule in a handler | Handlers only marshal HTTP | Move to the service, or to a method of the type (`package`) |
+| `c.JSON` or a framework type in a service | Services know nothing about transport | Return data/error; let handler format |
+| Logger in a repository or `sql.go` | Logging is centralized in the service | Return the error; service logs it |
 | Raw `err` / SQL text returned to client | Leaks schema, a security risk | Service returns a typed, user-safe error |
 | Row read or changed by id alone where the contract's `Who:` says `own` | IDOR: any caller reaches any row | Owner id from `utils.GetUserIDAsInt` in the WHERE (or a role check in middleware) |
 | Required field typed as pointer | Breaks validation and intent | Value for required, pointer for optional |
 | Handler calls an unexported helper defined in another handler file | Hidden coupling; one Go package makes it compile | Move it to `utils`, update the callers |
 | Two helpers that differ only by a constant or a name | Copies drift apart | One function with a parameter |
+| Code or a call of another web framework | Compiles and misbehaves, or pulls in a second server | `tools/check-framework.sh`; the framework's own reference |
 | Handler reads body, query or path input and skips `ValidateRequest` | Unvalidated input reaches the service | Bind into a DTO and validate (backend-error-validation) |

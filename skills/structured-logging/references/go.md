@@ -1,14 +1,14 @@
-# Go / Fiber
+# Go (Fiber or Echo)
 
 zap, configured to emit the contract field names. zap is what `backend-standard` and its starter
-(`assets/`) use; the files below are the starter's `cmd/api/main.go`, `internal/utils/logging.go`
+(`assets/`) use; the code is in the starter's `cmd/api/main.go`, `internal/utils/logging.go`
 and `internal/middleware/logging.go`, so a new project copies them instead of writing this. slog or
 zerolog are fine alternatives when a project already has one: mirror the same field names.
 
 ## Contents
 
 - [The logger](#the-logger)
-- [Fiber middleware](#fiber-middleware)
+- [Request middleware](#request-middleware)
 - [Using it in handlers and services](#using-it-in-handlers-and-services)
 - [Errors](#errors)
 - [Outbound calls and MySQL](#outbound-calls-and-mysql)
@@ -51,7 +51,7 @@ func newLogger(cfg *config.Config) (*zap.Logger, error) {
 
 ---
 
-## Fiber middleware
+## Request middleware
 
 Three things, in this order, outermost first: adopt or generate the request id, log one line per
 request on the way out (and bind a request logger into the context), recover panics.
@@ -62,70 +62,24 @@ app.Use(middleware.RequestLogger(logger))
 app.Use(middleware.Recover())
 ```
 
-The sample is Fiber **v2** (`*fiber.Ctx`, `c.UserContext`, `c.SetUserContext`,
-`c.Locals("requestid")`). `backend-standard` selects `references/v2.md` or `references/v3.md` from
-`go.mod`; read that one first. On v3 the handler takes `fiber.Ctx`, the imports are
-`github.com/gofiber/fiber/v3` and `.../v3/middleware/requestid`, the context lines are
-`c.SetContext(utils.WithLogger(c.Context(), log))`, and the id is `requestid.FromContext(c)`.
-`middleware.RequestID` (starter, `request_id.go`) wraps Fiber's `requestid` on both majors, because Fiber
-accepts any inbound text.
-`c.Route().Path`, `c.Response().StatusCode()` and `c.Method()` are the same on both.
+The code is in the starter, one copy per framework: `backend-standard/assets/<fiber-v2 | fiber-v3 | echo-v5>/internal/middleware/`
+(`request_id.go`, `logging.go`, `recover.go`). `backend-standard` names the framework from `go.mod`; copy from
+that folder only. What each copy guarantees:
 
-```go
-func RequestLogger(logger *zap.Logger) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		start := time.Now()
-		rid, _ := c.Locals("requestid").(string)
-		log := logger.With(zap.String("request_id", rid))
-		c.SetUserContext(utils.WithLogger(c.UserContext(), log)) // handlers and services read it back
-
-		err := c.Next()
-		if c.Path() == "/health" {
-			return err
-		}
-		status := c.Response().StatusCode()
-		if err != nil { // the error handler has not run yet; a typed error maps itself (see Errors)
-			status = utils.StatusOf(err)
-		}
-		fields := []zap.Field{
-			zap.String("event", "http.request"),
-			zap.String("method", c.Method()),
-			zap.String("path", c.Route().Path), // route pattern, never the resolved URL
-			zap.Int("status", status),
-			zap.Int64("duration_ms", time.Since(start).Milliseconds()),
-			utils.ActorField(c),
-		}
-		if id := c.Params("id"); id != "" {
-			fields = append(fields, zap.String("path_id", id)) // the entity of a 404/409/422 line
-		}
-		if err != nil {
-			fields = append(fields, utils.ErrField(err))
-		}
-		switch {
-		case status >= 500:
-			log.Error("request completed", fields...)
-		case status >= 400:
-			log.Warn("request completed", fields...)
-		default:
-			log.Info("request completed", fields...)
-		}
-		return err
-	}
-}
-```
-
-Two details that matter: `c.Route().Path` gives `/api/v1/merchants/:id`; `c.Path()` gives
-`/api/v1/merchants/MCH-000482`, unbounded cardinality, ungroupable. And the request logger is
-bound once here: a service never adds `request_id` by hand.
-
-`Recover` logs the panic through the request logger with `utils.ErrField(panicError{r})` and
-`event: http.panic`, then writes a generic 500; the panic value never reaches the client.
+- One line per request, `event: http.request`, with `method`, `path`, `status`, `duration_ms`, `actor_id` after
+  `Auth`, `path_id` when the route has an `:id`, and `err` for every status >= 400. `/health` is not logged.
+- `path` is the route pattern, `/api/v1/merchants/:id`. The resolved URL has unbounded cardinality and cannot be
+  grouped.
+- The error handler runs after this line, so the status of a returned error comes from `utils.StatusOf(err)`.
+- The request logger is bound once: a service never adds `request_id` by hand.
+- `Recover` logs the panic through the request logger with `utils.ErrField(panicError{r})` and
+  `event: http.panic`, then returns a generic 500; the panic value never reaches the client.
 
 ---
 
 ## Using it in handlers and services
 
-Pull the logger from the context so service code does not depend on Fiber. `utils.Logger(ctx)`
+Pull the logger from the context so service code does not depend on the web framework. `utils.Logger(ctx)`
 returns a no-op logger when nothing was attached, so tests and background jobs need no nil check.
 
 ```go
@@ -154,7 +108,8 @@ func (s *SlipService) Verify(ctx context.Context, in VerifyInput) (*Slip, error)
 }
 ```
 
-A handler passes `c.UserContext()` (v3: `c.Context()`) into the service; `Auth` has already added
+A handler passes the request context into the service (`c.Context()` on Fiber v3, `c.UserContext()` on v2,
+`c.Request().Context()` on Echo); `Auth` has already added
 `actor_id` to the request logger in that context, so no line adds it by hand (the key would appear
 twice). Ids are strings: `utils.IDField("item_id", id)` converts an int id.
 
@@ -165,33 +120,12 @@ twice). Ids are strings: `utils.IDField("item_id", id)` converts an int id.
 `zap.Error(err)` renders `"error": "message string"`: the wrong key and a plain string. Use
 `utils.ErrField(err)`, which renders the contract's object:
 
-```go
-func ErrField(err error) zap.Field {
-	if code, constraint, text, ok := database.ErrInfo(err); ok { // a driver error: its own text can quote row values
-		fields := []zap.Field{zap.String("type", "database"), zap.String("message", text), zap.String("code", code)}
-		if constraint != "" {
-			fields = append(fields, zap.String("constraint", constraint))
-		}
-		return zap.Dict("err", fields...)
-	}
-	fields := []zap.Field{zap.String("type", fmt.Sprintf("%T", err)), zap.String("message", err.Error())}
-	var fe *fiber.Error
-	if errors.As(err, &fe) {
-		fields = append(fields, zap.Int("status", fe.Code))
-		if fe.Code == fiber.StatusNotFound { // v2 puts the requested URL in this text
-			fields[1] = zap.String("message", "no such route")
-		}
-	}
-	var coded interface{ Code() string } // the project's typed error (backend-error-validation)
-	if errors.As(err, &coded) {
-		fields = append(fields, zap.String("code", coded.Code()))
-	}
-	return zap.Dict("err", fields...)
-}
-```
+- A driver error becomes `type: database` with the driver code and the constraint name, because its own text can
+  quote row values.
+- A typed error adds `status` and `code`; an error of the web framework adds `status`.
 
-`StatusOf(err)` is the same lookup for the status alone (a `*fiber.Error` or the project's typed
-error; anything else is 500). When the project adds its typed error, extend both in one place.
+`StatusOf(err)` is the same lookup for the status alone; anything it does not know is 500. Both are in
+`internal/utils/logging.go` of the starter. When the project adds another typed error, extend both in one place.
 
 **No stack traces.** `DisableStacktrace` stays true; `step`, `event` and the entity ids locate a
 failure faster than 30 frames of runtime internals. **Never double-log**: the repository returns
@@ -205,8 +139,7 @@ is logged by nobody else.
 
 ## Outbound calls and MySQL
 
-Forward the id on every outgoing HTTP call: read it once from `c.Locals("requestid")` (v3:
-`requestid.FromContext(c)`), put it in the context next to the logger, and set `X-Request-Id` in
+Forward the id on every outgoing HTTP call: read it once where `RequestLogger` does, put it in the context next to the logger, and set `X-Request-Id` in
 the shared HTTP client wrapper, never at call sites.
 
 For MySQL, log **slow queries only** (>100ms), never every query:
@@ -232,7 +165,7 @@ zap has no declarative redact list. Compensate structurally:
 - Never log a whole struct with `zap.Any` or `zap.Reflect`. Name fields explicitly.
 - Give sensitive types a `MarshalLogObject` that emits redacted values, so `zap.Object` cannot
   print them raw.
-- Never log `c.Request().Header` wholesale: it carries cookies and `Authorization`.
+- Never log the request headers wholesale: it carries cookies and `Authorization`.
 - Never log a request body on auth or credential endpoints; log `body_size_bytes`.
 - Add a CI grep for `zap.Any(` on request and user types.
 

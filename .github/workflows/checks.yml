@@ -17,3 +17,15 @@ jobs:
         run: bash tools/check-plugin.sh
       - name: Generated agent files are up to date
         run: bash tools/build-hosts.sh --check
+  go-samples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Go starters and listings build and pass on every framework
+        run: bash tools/test-starters.sh
+      - name: SQL of the listings runs on MySQL and PostgreSQL
+        run: bash tools/test-starters.sh --db

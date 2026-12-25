@@ -8,10 +8,8 @@ MinIO). Error handling, status codes, and logging follow **backend-error-validat
 **Contents**
 - Constants: size limits, allowed types
 - Models: attachment DTOs
-- Handler: multipart parsing, validation, response
 - Service: store, record, delete
 - S3 Client: client setup, put, presign
-- Route Registration: routes and middleware
 - Why these choices: reasons behind the examples
 
 ## Constants
@@ -63,72 +61,7 @@ type UploadOptions struct {
 
 ## Handler
 
-The handler binds the multipart form to the DTO and validates it (tag-driven → 422). It never puts
-`err.Error()` in a response, and on a service error it calls `utils.HandleError` once without
-re-logging — the service already logged with full detail.
-
-```go
-type UploadHandler struct {
-	service  *service.UploadService
-	validate *validator.Validate
-}
-
-func NewUploadHandler(svc *service.UploadService, validate *validator.Validate) *UploadHandler {
-	return &UploadHandler{service: svc, validate: validate}
-}
-
-// @Summary Upload temporary file
-// @Description Upload a file to S3 for later use in entity creation
-// @Tags Upload
-// @Accept multipart/form-data
-// @Produce json
-// @Security BearerAuth
-// @Param file formData file true "File to upload"
-// @Param document_type formData string true "Document type"
-// @Param module formData string false "Module name" default(shared)
-// @Param subfolder formData string false "Subfolder within module" default(temp)
-// @Param description formData string false "Description"
-// @Success 200 {object} map[string]interface{}
-// @Failure 422 {object} utils.ErrorResponse
-// @Router /api/v1/upload/temp [post]
-func (h *UploadHandler) UploadTemporaryFile(c *fiber.Ctx) error {
-	// FormFile returns an error when the part is absent; leave File nil and let the
-	// `required` tag report it as a field error (422) — one consistent validation path.
-	file, _ := c.FormFile("file")
-
-	req := &models.FileUploadRequest{
-		File:         file,
-		DocumentType: c.FormValue("document_type"),
-		Module:       c.FormValue("module"),
-		Subfolder:    c.FormValue("subfolder"),
-		Description:  c.FormValue("description"),
-	}
-
-	if err := utils.ValidateRequest(h.validate, req); err != nil {
-		return utils.HandleError(c, err) // 422; the request line logs it
-	}
-
-	// Defaults applied after validation (both fields are omitempty).
-	if req.Module == "" {
-		req.Module = "shared"
-	}
-	if req.Subfolder == "" {
-		req.Subfolder = "temp"
-	}
-
-	metadata, err := h.service.UploadFile(c.UserContext(), req.File, req.Module, req.Subfolder)
-	if err != nil {
-		return utils.HandleError(c, err) // service already logged; maps typed error → status
-	}
-
-	utils.Logger(c.UserContext()).Info("temporary file uploaded",
-		zap.String("event", "file.upload"),
-		zap.String("filename", metadata.FileName),
-		zap.String("s3_key", metadata.S3Key))
-
-	return utils.FlatSuccessObject(c, "File uploaded successfully", "data", metadata)
-}
-```
+In `http-fiber.md` or `http-echo.md`, with the route and the body limit.
 
 ## Service
 
@@ -324,16 +257,6 @@ func (s *S3Client) DeleteFile(ctx context.Context, key string) error {
 		return fmt.Errorf("delete object %q in %q: %w", key, s.bucket, err) // service logs + translates
 	}
 	return nil
-}
-```
-
-## Route Registration
-
-```go
-// In routes.go — mount under the protected API group.
-func RegisterUploadRoutes(app *fiber.App, h *handlers.UploadHandler) {
-	upload := app.Group("/api/v1/upload", middleware.Auth(nil))
-	upload.Post("/temp", h.UploadTemporaryFile)
 }
 ```
 

@@ -1,7 +1,7 @@
 ---
 name: structured-logging
 description: >-
-  The LaoITdev logging contract: the shape of every log line in every service (Next.js or TanStack Start in TypeScript, and Go/Fiber): field names, level policy, request-id propagation, redaction, event naming, what not to log. Read before writing, editing or reviewing any code that emits a log or reports an error, even when the user says only "add a console.log", "handle this error", "why can't I find this request in the logs" or "clean up these logs", and whenever code with console.log, fmt.Println, log.Printf or ad-hoc logger.info strings is touched: untyped logging drifts from the contract unless checked here. Shipping logs, tracing and metrics belong to observability, which is opt-in.
+  The LaoITdev logging contract: the shape of every log line in every service (Next.js or TanStack Start in TypeScript, and Go): field names, level policy, request-id propagation, redaction, event naming, what not to log. Read before writing, editing or reviewing any code that emits a log or reports an error, even when the user says only "add a console.log", "handle this error", "why can't I find this request in the logs" or "clean up these logs", and whenever code with console.log, fmt.Println, log.Printf or ad-hoc logger.info strings is touched: untyped logging drifts from the contract unless checked here. Shipping logs, tracing and metrics belong to observability, which is opt-in.
 version: 1.0.0
 ---
 
@@ -284,7 +284,7 @@ Read the one matching the code being written:
   the shared `ky` client, `next.config` requirements
 - `references/start.md` — the same contract on TanStack Start: request middleware,
   the child logger in `context`, known gaps (route pattern, `srvx` access log)
-- `references/go.md` — zap setup, Fiber middleware, context propagation,
+- `references/go.md` — zap setup, request middleware, context propagation,
   MySQL query logging
 - `references/examples.md` — a full annotated request traced through both
   services, dev and prod output side by side, plus common anti-patterns

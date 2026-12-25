@@ -24,4 +24,19 @@ for f in skills/start-*/SKILL.md; do [ -f "$f" ] || continue
   [ "$(wc -c < "$f")" -le 12288 ] || bad "$f is over 12 KB (move detail into references/)"; done
 # 8 the raw SQL checker still finds what it must
 bash tools/test-check-raw-sql.sh || fail=1
+# 9 framework code only in the files of that framework: neutral files hold none, Fiber and Echo files none of the other
+fiber='gofiber/|fiber\.[A-Z]|BodyParser|UserContext\(|c\.Locals\(|c\.Params\(|c\.Bind\(\)'
+echo_='labstack/|\*echo\.|echo\.[A-Z]|echomw\.'
+neutral="$(find skills/backend-* skills/structured-logging skills/observability -name '*.md' ! -path '*http-fiber*' ! -path '*http-echo*' ! -path '*/backend-standard/*')
+skills/backend-standard/references/arch-clean.md
+skills/backend-standard/references/arch-package.md
+$(find skills/backend-standard/assets/common skills/observability/assets/go/common -name '*.go')"
+code() { awk '/^```go/ {on = 1; next} /^```/ {on = 0} on || FILENAME ~ /\.go$/ {print FILENAME ":" FNR ":" $0}' "$@"; } # prose may name a framework
+printf '%s\n' "$neutral" | while read -r f; do code "$f"; done | grep -E "$fiber|$echo_" && bad "framework code in a neutral file"
+find skills/*/references skills/*/assets \( -path '*http-echo*' -o -path '*echo-v5*' \) -type f | while read -r f; do code "$f"; done | grep -E "$fiber" && bad "Fiber code in an Echo file"
+find skills/*/references skills/*/assets \( -path '*http-fiber*' -o -path '*fiber-v*' \) -type f | while read -r f; do code "$f"; done | grep -E "$echo_" && bad "Echo code in a Fiber file"
+# 10 the framework checker still finds what it must
+bash tools/test-check-framework.sh || fail=1
+# 11 every .md file a skill or agent names exists
+python3 tools/check-links.py || bad "dead link to a reference file"
 [ $fail = 0 ] && echo "OK: plugin checks passed ($(ls skills | wc -l | tr -d ' ') skills)"; exit $fail

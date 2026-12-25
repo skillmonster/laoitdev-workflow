@@ -1,17 +1,15 @@
 # HS256 JWT (own login, stateless)
 
-Read `SKILL.md` first; this file holds only what this model adds. Dependencies: `github.com/golang-jwt/jwt/v5` (`go get github.com/golang-jwt/jwt/v5@latest`, v5.3.1 on 2026-11-28) and `golang.org/x/crypto` for bcrypt. Listed in the task's `touch:`; the agent adds nothing else.
+Read `SKILL.md` first; this file holds what this model adds and is the same on every web framework. The middleware, handler and routes are in `http-fiber/jwt-hs256.md` or `http-echo/jwt-hs256.md` (`SKILL.md`, "Web framework"). Dependencies: `github.com/golang-jwt/jwt/v5` (`go get github.com/golang-jwt/jwt/v5@latest`, v5.3.1 on 2026-11-28) and `golang.org/x/crypto` for bcrypt. Listed in the task's `touch:`; the agent adds nothing else.
 
-**What a token is here.** A signed statement "user `sub` with `role`, valid until `exp`", verified with the shared secret and no database call. Logout cannot revoke it: the client drops the token, the TTL ends it (default 12 hours; a public app wants less). The contract says so under `Auth:`. A role change applies to new tokens and to `GET /auth/profile` at once, to old tokens when they expire.
+**What a token is here.** A signed statement "user `sub` with `role`, valid until `exp`", verified with the shared secret and no database call. Logout cannot revoke it: the client drops the token, the TTL ends it (default 12 hours; a public app wants less). The contract says so under `Auth:`. A role change applies to new tokens and to `GET /auth/profile` at once, to old tokens when they expire. The same holds for an account that is deleted or set inactive.
 
 **Contents**
 - Config and startup: JWT_SECRET, TOKEN_TTL_MIN, the length check
 - Token helpers: Claims, GenerateToken, ValidateToken
-- Middleware: replaces the starter stub (`internal/middleware/auth.go`), same contract: Auth(secret) sets user_id and role
 - Service: Login, Profile, dummy-hash timing
-- Handler: RegisterPublic, Register, Login, Profile
 - Repository: GetAccountByUsername, GetUserByID (squirrel)
-- Routes: public login, protected profile, limiter
+- Wiring: what `main` builds for this model
 - Test file (fake repository; the eight checks of SKILL.md section 6): copy as-is, fake repository
 
 ## Config and startup
@@ -89,44 +87,6 @@ func ValidateToken(token, secret string) (userID int, claims *Claims, err error)
 }
 ```
 
-## Middleware: replaces the starter stub (`internal/middleware/auth.go`), same contract
-
-```go
-// internal/middleware/auth.go
-package middleware
-
-import (
-	"strconv"
-
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
-
-	apperr "{module}/internal/errors"
-	"{module}/internal/utils"
-)
-
-// Auth verifies the bearer JWT (replaces the starter stub, same contract): on success `user_id`
-// (int) and `role` are on c.Locals and the request logger carries actor_id. A rejection is one
-// typed 401 with one text; the request line logs it, so Auth does not.
-func Auth(secret string) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		token, ok := utils.BearerToken(c)
-		if !ok {
-			return apperr.Unauthorized("authentication required")
-		}
-		userID, claims, err := utils.ValidateToken(token, secret)
-		if err != nil {
-			return apperr.Unauthorized("authentication required")
-		}
-		c.Locals("user_id", userID)
-		c.Locals("role", claims.Role)
-		ctx := c.UserContext()
-		c.SetUserContext(utils.WithLogger(ctx, utils.Logger(ctx).With(zap.String("actor_id", strconv.Itoa(userID)))))
-		return c.Next()
-	}
-}
-```
-
 ## Service
 
 ```go
@@ -191,7 +151,7 @@ func (s *AuthService) Login(ctx context.Context, req *models.LoginRequest) (*mod
 		log.Error("failed to sign token", zap.String("event", "auth.login"), utils.ErrField(err))
 		return nil, apperr.NewInternalError("login failed")
 	}
-	log.Info("login succeeded", zap.String("event", "auth.login"), zap.Int("user_id", account.ID))
+	log.Info("login succeeded", zap.String("event", "auth.login"), utils.IDField("user_id", account.ID))
 	return &models.LoginResponse{Token: token, TokenType: "Bearer", ExpiresAt: expiresAt, User: account.User}, nil
 }
 
@@ -203,80 +163,18 @@ func (s *AuthService) Profile(ctx context.Context, userID int) (*models.User, er
 		return nil, apperr.Unauthorized("authentication required")
 	}
 	if err != nil {
-		utils.Logger(ctx).Error("failed to load profile", zap.String("event", "auth.profile"), zap.Int("user_id", userID), utils.ErrField(err))
+		utils.Logger(ctx).Error("failed to load profile", zap.String("event", "auth.profile"), utils.IDField("user_id", userID), utils.ErrField(err))
 		return nil, apperr.NewInternalError("failed to load profile")
 	}
 	return user, nil
 }
 ```
 
-## Handler
-
-```go
-// internal/handlers/auth_handler.go
-package handlers
-
-import (
-	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
-
-	apperr "{module}/internal/errors"
-	"{module}/internal/middleware"
-	"{module}/internal/models"
-	"{module}/internal/service"
-	"{module}/internal/utils"
-)
-
-type AuthHandler struct {
-	service  *service.AuthService
-	validate *validator.Validate
-}
-
-func NewAuthHandler(s *service.AuthService, v *validator.Validate) *AuthHandler {
-	return &AuthHandler{service: s, validate: v}
-}
-
-// RegisterPublic mounts the routes that need no token: login, behind the login limiter.
-func (h *AuthHandler) RegisterPublic(r fiber.Router) {
-	r.Post("/auth/login", middleware.LoginLimiter(), h.Login)
-}
-
-// Register mounts the routes behind Auth.
-func (h *AuthHandler) Register(r fiber.Router) {
-	r.Get("/auth/profile", h.Profile)
-}
-
-func (h *AuthHandler) Login(c *fiber.Ctx) error {
-	var req models.LoginRequest
-	if err := c.BodyParser(&req); err != nil {
-		return apperr.NewBusinessError("invalid request body")
-	}
-	if err := utils.ValidateRequest(h.validate, &req); err != nil {
-		return utils.HandleError(c, err)
-	}
-	res, err := h.service.Login(c.UserContext(), &req)
-	if err != nil {
-		return utils.HandleError(c, err)
-	}
-	return utils.FlatSuccessObject(c, "login successful", "session", res)
-}
-
-func (h *AuthHandler) Profile(c *fiber.Ctx) error {
-	userID, err := utils.GetUserIDAsInt(c)
-	if err != nil {
-		return apperr.Unauthorized("authentication required")
-	}
-	user, err := h.service.Profile(c.UserContext(), userID)
-	if err != nil {
-		return utils.HandleError(c, err)
-	}
-	return utils.FlatSuccessObject(c, "profile loaded", "user", user)
-}
-```
-
 ## Repository
 
-The `users` table of the starter migration gains `role VARCHAR(20) NOT NULL DEFAULT 'user'` and `password_hash VARCHAR(100) NOT NULL` (one migration; `review: yes`). Postgres: `PlaceholderFormat(squirrel.Dollar)`.
+MySQL. On PostgreSQL copy the listing of this model from `postgres.md` instead.
+
+The columns `role` and `password_hash` and the first user: `users-migration.md`.
 
 ```go
 // internal/repository/user_repository.go
@@ -298,11 +196,11 @@ type UserRepository struct {
 
 func NewUserRepository(db *sql.DB) *UserRepository { return &UserRepository{db: db} }
 
-// GetAccountByUsername returns the account with its hash, or sql.ErrNoRows.
+// GetAccountByUsername returns the active account with its hash, or sql.ErrNoRows.
 func (r *UserRepository) GetAccountByUsername(ctx context.Context, username string) (*models.Account, error) {
 	sqlStr, args, err := squirrel.Select("id", "username", "full_name", "role", "password_hash").
-		From("users").Where(squirrel.Eq{"username": username, "deleted_at": nil}).
-		PlaceholderFormat(squirrel.Question).ToSql() // Postgres: squirrel.Dollar
+		From("users").Where(squirrel.Eq{"username": username, "deleted_at": nil, "status": "active"}).
+		PlaceholderFormat(squirrel.Question).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("build query: %w", err)
 	}
@@ -314,10 +212,10 @@ func (r *UserRepository) GetAccountByUsername(ctx context.Context, username stri
 	return &a, nil
 }
 
-// GetUserByID returns the user, or sql.ErrNoRows.
+// GetUserByID returns the active user, or sql.ErrNoRows.
 func (r *UserRepository) GetUserByID(ctx context.Context, id int) (*models.User, error) {
 	sqlStr, args, err := squirrel.Select("id", "username", "full_name", "role").
-		From("users").Where(squirrel.Eq{"id": id, "deleted_at": nil}).
+		From("users").Where(squirrel.Eq{"id": id, "deleted_at": nil, "status": "active"}).
 		PlaceholderFormat(squirrel.Question).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("build query: %w", err)
@@ -330,45 +228,22 @@ func (r *UserRepository) GetUserByID(ctx context.Context, id int) (*models.User,
 }
 ```
 
-## Routes
+## Wiring
+
+In `main`, after `validate` is built, in place of the starter's `api` group (its `/ping` route moves into `Register`). `Register` is in the shared file of the framework (`http-fiber/shared.md` or `http-echo/shared.md`).
 
 ```go
-// internal/routes.go
-package internal
-
-import (
-	"database/sql"
-
-	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
-
-	"{module}/internal/config"
-	"{module}/internal/handlers"
-	"{module}/internal/middleware"
-	"{module}/internal/models"
-	"{module}/internal/repository"
-	"{module}/internal/service"
-)
-
-// Register mounts every route. Order: public routes first, then Auth, then the protected routes,
-// so a route added below Auth needs a token (fail closed).
-func Register(app *fiber.App, db *sql.DB, cfg *config.Config, validate *validator.Validate) {
 	users := repository.NewUserRepository(db)
 	authSvc := service.NewAuthService(users, cfg.JWTSecret, cfg.TokenTTL)
 	authH := handlers.NewAuthHandler(authSvc, validate)
+	auth := middleware.Auth(cfg.JWTSecret)
 
-	public := app.Group("/api/v1")
-	authH.RegisterPublic(public)
-
-	api := app.Group("/api/v1", middleware.Auth(cfg.JWTSecret))
-	authH.Register(api)
-	// feature routes mount on api; admin-only ones on a gated group:
-	admin := api.Group("/admin", middleware.RequireRoles(models.RoleAdmin))
-	_ = admin
-}
+	internal.Register(app, authH, auth)
 ```
 
 ## Test file (fake repository; the eight checks of SKILL.md section 6)
+
+`newServer` and `sendFunc` are in `auth_server_test.go` of the framework's shared file, so this test is the same on both.
 
 ```go
 // internal/handlers/auth_handler_test.go
@@ -384,9 +259,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/requestid"
-	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 
 	"{module}/internal/handlers"
@@ -415,32 +287,17 @@ func (f *fakeRepo) GetUserByID(_ context.Context, id int) (*models.User, error) 
 	return nil, sql.ErrNoRows
 }
 
-func newApp(t *testing.T) *fiber.App {
+func newApp() sendFunc {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-horse-battery"), bcrypt.DefaultCost)
 	repo := &fakeRepo{accounts: map[string]*models.Account{
 		"alice": {User: models.User{ID: 3, Username: "alice", FullName: "Alice", Role: models.RoleUser}, PasswordHash: string(hash)},
 		"root":  {User: models.User{ID: 1, Username: "root", FullName: "Root", Role: models.RoleAdmin}, PasswordHash: string(hash)},
 	}}
-	app := fiber.New(fiber.Config{ErrorHandler: utils.ErrorHandler})
-	app.Use(requestid.New())
-	app.Use(middleware.RequestLogger(zap.NewNop()))
-	app.Use(middleware.Recover())
 	h := handlers.NewAuthHandler(service.NewAuthService(repo, secret, time.Hour), utils.NewValidator())
-	public := app.Group("/api/v1")
-	h.RegisterPublic(public)
-	api := app.Group("/api/v1", middleware.Auth(secret))
-	h.Register(api)
-	api.Get("/admin/ping", middleware.RequireRoles(models.RoleAdmin), func(c *fiber.Ctx) error {
-		id, err := utils.GetUserIDAsInt(c)
-		if err != nil {
-			return err
-		}
-		return c.JSON(fiber.Map{"id": id})
-	})
-	return app
+	return newServer(middleware.Auth(secret), h.RegisterPublic, h.Register)
 }
 
-func do(t *testing.T, app *fiber.App, method, path, token, body string) (int, map[string]any) {
+func do(t *testing.T, send sendFunc, method, path, token, body string) (int, map[string]any) {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -448,7 +305,7 @@ func do(t *testing.T, app *fiber.App, method, path, token, body string) (int, ma
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	res, err := app.Test(req, -1)
+	res, err := send(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +319,7 @@ func do(t *testing.T, app *fiber.App, method, path, token, body string) (int, ma
 }
 
 func TestAuthFlow(t *testing.T) {
-	app := newApp(t)
+	app := newApp()
 	st, m := do(t, app, "POST", "/api/v1/auth/login", "", `{"username":"alice","password":"correct-horse-battery"}`)
 	if st != 200 {
 		t.Fatalf("login: %d %v", st, m)
@@ -482,6 +339,9 @@ func TestAuthFlow(t *testing.T) {
 	// 73-byte password: 422 from the DTO, before bcrypt
 	if st, _ := do(t, app, "POST", "/api/v1/auth/login", "", `{"username":"alice","password":"`+strings.Repeat("x", 73)+`"}`); st != 422 {
 		t.Fatalf("long password: %d", st)
+	}
+	if st, _ := do(t, app, "POST", "/api/v1/auth/login", "", `{"username":"alice","password":"`+strings.Repeat("ກ", 25)+`"}`); st != 422 { // 25 letters, 75 bytes
+		t.Fatalf("long Lao password: %d", st)
 	}
 
 	if st, _ := do(t, app, "GET", "/api/v1/auth/profile", "", ""); st != 401 {
@@ -510,7 +370,7 @@ func TestAuthFlow(t *testing.T) {
 }
 
 func TestLoginLimiter(t *testing.T) {
-	app := newApp(t)
+	app := newApp()
 	var last int
 	for i := 0; i < middleware.LoginMaxAttempts+1; i++ {
 		last, _ = do(t, app, "POST", "/api/v1/auth/login", "", `{"username":"nobody","password":"correct-horse-battery"}`)

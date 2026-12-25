@@ -10,6 +10,7 @@ inner Dollar builder numbers its own from `$1` again and the arguments no longer
 | Need | Write |
 |---|---|
 | Increment, computed value | `b.Update("items").Set("stock", squirrel.Expr("stock - ?", n)).Where(squirrel.And{squirrel.Eq{"id": id}, squirrel.GtOrEq{"stock": n}})` |
+| Search in text | `squirrel.ILike{"name": utils.LikeContains(term)}` (MySQL: `squirrel.Like`); it escapes `%`, `_` and `\` |
 | OR, NOT NULL | `Where(squirrel.Or{squirrel.Eq{"a": 1}, squirrel.NotEq{"b": nil}})` |
 | Join with an argument | `LeftJoin("tags t ON t.item_id = i.id AND t.kind = ?", kind)` |
 | Many rows | `ins := b.Insert("tags").Columns("item_id", "kind")`, then `ins = ins.Values(id, k)` in a loop, one `ExecContext` |
@@ -59,6 +60,25 @@ q := b.Update("items").Prefix("WITH free AS (?)", free).Set("status", "running")
 
 // Claim jobs, MySQL: in one transaction, SELECT the ids with that same `free` query, then UPDATE them by id
 ```
+
+## Check, then write
+
+"An asset on loan cannot be deleted", "at most 3 open bookings": a rule that reads rows and then writes is only true when
+nothing changes between the two. Checking first and writing afterwards without a lock lets another request in between.
+In one transaction (READ COMMITTED), in this order:
+
+```go
+// 1 lock the parent; no row: 404
+b.Select("id").From("assets").Where(squirrel.Eq{"id": id, "deleted_at": nil}).Suffix("FOR UPDATE")
+// 2 check, as a statement of its own: only then it sees what committed while 1 was waiting; a hit: 400
+b.Select("COUNT(id)").From("loans").Where(squirrel.Eq{"asset_id": id, "returned_at": nil})
+// 3 write
+b.Update("assets").Set("deleted_at", squirrel.Expr("now()")).Where(squirrel.Eq{"id": id, "deleted_at": nil})
+```
+
+**The other side takes the same lock.** Whoever inserts the loan runs step 1 on the asset first; its foreign key does not
+notice a soft delete. A rule of the form "at most one" also gets a unique index (Postgres: `CREATE UNIQUE INDEX ... ON
+loans (asset_id) WHERE returned_at IS NULL`). Test it with many goroutines on a real database.
 
 ## When raw SQL is allowed
 

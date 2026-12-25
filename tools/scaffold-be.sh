@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
 # Copy the backend-standard starter files into a new Go project.
-# Usage: scaffold-be.sh <target dir> <module path> <v2|v3> <mysql|postgres>
-# Copies skills/backend-standard/assets/ (v3: the assets/v3/ files over the v2 ones), picks the
-# database file and first migration for the engine, replaces {module} with the module path.
+# Usage: scaffold-be.sh <target dir> <module path> <fiber-v2|fiber-v3|echo-v5> <mysql|postgres>
+# Copies skills/backend-standard/assets/common/ plus the folder of the one framework chosen, so a file
+# of another framework can never be left behind. Picks the database file and first migration for the
+# engine, replaces {module} with the module path. The files are the same for Architecture clean and package.
 # Runs no go command: the printed next step creates go.mod. Refuses a target that has one.
 set -euo pipefail
 
 if [ $# -ne 4 ]; then
-  echo "usage: $0 <target dir> <module path> <v2|v3> <mysql|postgres>" >&2
+  echo "usage: $0 <target dir> <module path> <fiber-v2|fiber-v3|echo-v5> <mysql|postgres>" >&2
   exit 2
 fi
-target=$1 module=$2 major=$3 engine=$4
-case "$major" in v2|v3) ;; *) echo "fiber major must be v2 or v3, got '$major'" >&2; exit 2 ;; esac
+target=$1 module=$2 framework=$3 engine=$4
+case "$framework" in
+  fiber-v2) web="github.com/gofiber/fiber/v2" ;;
+  fiber-v3) web="github.com/gofiber/fiber/v3" ;;
+  echo-v5) web="github.com/labstack/echo/v5" ;;
+  *) echo "framework must be fiber-v2, fiber-v3 or echo-v5, got '$framework'" >&2; exit 2 ;;
+esac
 case "$engine" in mysql|postgres) ;; *) echo "engine must be mysql or postgres, got '$engine'" >&2; exit 2 ;; esac
 
 assets="$(cd "$(dirname "$0")/.." && pwd)/skills/backend-standard/assets"
@@ -26,34 +32,27 @@ copy() { # copy <src file> <dest relative path>
   sed "s#{module}#$module#g" "$1" > "$target/$2"
 }
 
-# v2 tree minus the files the engine choice decides; v3 overlays its own copies afterwards.
-while IFS= read -r f; do
-  rel=${f#"$assets/"}
-  case "$rel" in
-    v3/*|internal/database/*|migrations/*) continue ;;
-  esac
-  copy "$f" "$rel"
-done < <(find "$assets" -type f | sort)
+for part in common "$framework"; do
+  while IFS= read -r f; do
+    rel=${f#"$assets/$part/"}
+    case "$rel" in internal/database/*|migrations/*) continue ;; esac # the engine decides these
+    copy "$f" "$rel"
+  done < <(find "$assets/$part" -type f | sort)
+done
 
-if [ "$major" = v3 ]; then
-  while IFS= read -r f; do copy "$f" "${f#"$assets/v3/"}"; done < <(find "$assets/v3" -type f | sort)
-fi
+if [ "$engine" = postgres ]; then suffix=_postgres driver="github.com/jackc/pgx/v5"; else suffix="" driver="github.com/go-sql-driver/mysql"; fi
+copy "$assets/common/internal/database/db$suffix.go" internal/database/db.go
+copy "$assets/common/internal/database/db${suffix}_test.go" internal/database/db_test.go
+copy "$assets/common/migrations/001_init$suffix.sql" migrations/001_init.sql
 
 if [ "$engine" = postgres ]; then
-  copy "$assets/internal/database/db_postgres.go" internal/database/db.go
-  copy "$assets/internal/database/db_postgres_test.go" internal/database/db_test.go
-  copy "$assets/migrations/001_init_postgres.sql" migrations/001_init.sql
-else
-  copy "$assets/internal/database/db.go" internal/database/db.go
-  copy "$assets/internal/database/db_test.go" internal/database/db_test.go
-  copy "$assets/migrations/001_init.sql" migrations/001_init.sql
+  sed 's#"DB_PORT", "3306").*#"DB_PORT", "5432"),#; s#"DB_USER", "root"#"DB_USER", "postgres"#' "$target/internal/config/config.go" > "$target/config.tmp"
+  mv "$target/config.tmp" "$target/internal/config/config.go"
+  grep -q '"DB_PORT", "5432"' "$target/internal/config/config.go" || { echo "internal error: DB_PORT not set for postgres" >&2; exit 1; }
 fi
-
 if grep -rq '{module}' "$target"; then echo "internal error: {module} left in $target" >&2; exit 1; fi
 
-fiber="github.com/gofiber/fiber/$major"
-if [ "$engine" = postgres ]; then driver="github.com/jackc/pgx/v5"; else driver="github.com/go-sql-driver/mysql"; fi
-echo "Copied $(find "$target" -type f | wc -l | tr -d ' ') files into $target (Fiber $major, $engine)."
+echo "Copied $(find "$target" -type f | wc -l | tr -d ' ') files into $target ($framework, $engine)."
 echo "Next, from $target (bootstrap.md step 1):"
-echo "  go mod init $module && go get $fiber github.com/Masterminds/squirrel go.uber.org/zap github.com/go-playground/validator/v10 $driver && go mod tidy"
-echo "Then set DB_PORT (postgres: 5432) and CORS_ALLOW_ORIGINS; the Auth middleware is a stub until the backend-auth task."
+echo "  go mod init $module && go get $web github.com/Masterminds/squirrel go.uber.org/zap github.com/go-playground/validator/v10 $driver && go mod tidy"
+echo "Then set the DB_* variables and CORS_ALLOW_ORIGINS; the Auth middleware is a stub until the backend-auth task."

@@ -1,7 +1,7 @@
 ---
 name: backend-file-upload
 description: >-
-  Implement file/attachment upload and delete endpoints for a Go + Fiber backend backed by S3 or an
+  Implement file/attachment upload and delete endpoints for a Go (Fiber or Echo) backend backed by S3 or an
   S3-compatible bucket (MinIO, R2, Spaces) — multipart handling, size/type whitelist validation,
   collision-proof key generation, content-type detection, public/URL building, and returning file
   metadata to the caller. Use this whenever you add, extend, or review any "accept a file" feature —
@@ -14,9 +14,9 @@ description: >-
 
 # Backend File Upload (S3)
 
-## Fiber version
+## Web framework
 
-Handler samples are the Fiber **v2** shape (`*fiber.Ctx`). `c.FormFile` is unchanged on v3. `backend-standard` selects `references/v2.md` or `references/v3.md` from `go.mod`. Read that file before copying a sample. On v3, change `*fiber.Ctx` to `fiber.Ctx` and the import to `github.com/gofiber/fiber/v3`. Do not read the other Fiber reference.
+Models, service and S3 client in `references/examples.md` are the same on every framework; the handler, the route and the body limit differ. The router of `backend-standard` names the framework from `go.mod`: on Fiber read `references/http-fiber.md`, on Echo read `references/http-echo.md`, and never the other one. Do not translate a listing from one framework to the other: several calls keep their name and change their meaning.
 
 Accept a file over `multipart/form-data`, validate it, store it in S3 (or an S3-compatible bucket),
 and return metadata (key, URL, size, content type) the caller can persist on its own record. Two
@@ -45,7 +45,8 @@ classifies and logs them. That single rule is what keeps an upload failure from 
 
 - **Allowed types**: PDF, DOC(X), XLS(X), PNG, JPG/JPEG — a **whitelist**, because accepting
   arbitrary types is a security risk (executables, HTML/SVG with script).
-- **Max size**: 10 MB (`10 * 1024 * 1024`), checked *before* the object is streamed.
+- **Max size**: 10 MB (`10 * 1024 * 1024`), checked *before* the object is streamed. The app's body limit (4 MB in the
+  starter) must be above it, or a larger file is a 413 before the handler runs: "Body limit" in the framework's file.
 - **Object key**: `assets/{module}/{subfolder}/{uuid}_{filename}`. The UUID prefix is the point —
   using the raw filename as the key lets two users' `report.pdf` overwrite each other.
 
@@ -74,6 +75,7 @@ already did). This is the same boundary as backend-error-validation and backend-
 
 ## Security checklist
 
+- [ ] App body limit raised just above the largest file, tested with one of that size
 - [ ] Whitelist extensions (never a blacklist); check size before streaming
 - [ ] UUID-prefixed key so filenames can't collide or overwrite
 - [ ] `defer file.Close()` right after `Open()` — otherwise the handle leaks
@@ -85,4 +87,4 @@ already did). This is the same boundary as backend-error-validation and backend-
 
 ## Reference
 
-**Code**: `references/examples.md` — full handler, service, S3 client, models, and routes.
+**Code**: `references/examples.md` — models, service, S3 client; `references/http-fiber.md` or `references/http-echo.md` — handler, route, body limit.

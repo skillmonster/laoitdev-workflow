@@ -1,6 +1,6 @@
 # OIDC identity provider + JWKS (no login here)
 
-Read `SKILL.md` first; this file holds only what this model adds. Dependencies: `github.com/golang-jwt/jwt/v5` and `github.com/MicahParks/keyfunc/v3` (v3.8.1 on 2026-11-28), listed in the task's `touch:`. No bcrypt, no login endpoint, no limiter: the IdP owns passwords, MFA and lockout.
+Read `SKILL.md` first; this file holds what this model adds and is the same on every web framework. The middleware, handler and routes are in `http-fiber/oidc-jwks.md` or `http-echo/oidc-jwks.md` (`SKILL.md`, "Web framework"). Dependencies: `github.com/golang-jwt/jwt/v5` and `github.com/MicahParks/keyfunc/v3` (v3.8.1 on 2026-11-28), listed in the task's `touch:`. No bcrypt, no login endpoint, no limiter: the IdP owns passwords, MFA and lockout.
 
 **What a token is here.** The IdP (Zitadel, Keycloak, Entra) signs an RS256 token for the SPA; this API verifies it against the IdP's published keys (the JWKS at `jwks_uri` of the discovery document; Zitadel: `<issuer>/oauth/v2/keys`), checks `iss`, `aud` and `exp`, then maps `sub` to a local `users` row. **The role comes from the local row, not from the token**, so an admin changes it in this app and it applies at once; a valid token whose `sub` has no row is 403, fail closed (how a row is created, by an admin screen or on first sign-in, is a plan decision). `keyfunc` caches the keys and refreshes on an unknown `kid`, so key rotation needs no restart. Logout is the SPA's (drop the token; the IdP's end-session endpoint for single logout is out of scope).
 
@@ -8,10 +8,8 @@ Read `SKILL.md` first; this file holds only what this model adds. Dependencies: 
 - Config and startup: OIDC_ISSUER, OIDC_JWKS_URL, OIDC_AUDIENCE
 - Model: User with subject, no password
 - Verifier: NewOIDCVerifier, keyfunc, Verify(token)
-- Middleware: replaces the starter stub (`internal/middleware/auth.go`), same contract: verifier plus local user lookup, 403
-- Handler (profile only): no login endpoint here
 - Repository: GetUserBySubject, GetUserByID
-- Routes: protected profile only
+- Wiring: what `main` builds for this model
 - Test file (a local JWKS server from `httptest` and a generated RSA key; never the real IdP): httptest JWKS, RSA key
 
 ## Config and startup
@@ -38,7 +36,7 @@ if err != nil {
 
 ## Model
 
-The `users` table gains `subject VARCHAR(255) NOT NULL` with a unique index and `role`; no `password_hash`.
+The `users` table gains `subject` (unique) and `role`, no `password_hash`: last section of `users-migration.md`.
 
 ```go
 // internal/models/auth.go
@@ -119,119 +117,9 @@ func (v *OIDCVerifier) Verify(token string) (subject string, err error) {
 }
 ```
 
-## Middleware: replaces the starter stub (`internal/middleware/auth.go`), same contract
-
-```go
-// internal/middleware/auth.go
-package middleware
-
-import (
-	"context"
-	"database/sql"
-	"errors"
-	"strconv"
-
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
-
-	apperr "{module}/internal/errors"
-	"{module}/internal/models"
-	"{module}/internal/utils"
-)
-
-// UserLookup maps the IdP's subject to a local user (repository.UserRepository). sql.ErrNoRows
-// means the person signed in at the IdP but has no account here.
-type UserLookup interface {
-	GetUserBySubject(ctx context.Context, subject string) (*models.User, error)
-}
-
-// Auth verifies the IdP's bearer token and loads the local user (replaces the starter stub, same
-// contract): on success `user_id` (int) and `role` are on c.Locals and the request logger carries
-// actor_id. A bad token is 401; a valid token with no local account is 403 (fail closed).
-func Auth(verifier *utils.OIDCVerifier, users UserLookup) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		token, ok := utils.BearerToken(c)
-		if !ok {
-			return apperr.Unauthorized("authentication required")
-		}
-		subject, err := verifier.Verify(token)
-		if err != nil {
-			return apperr.Unauthorized("authentication required")
-		}
-		ctx := c.UserContext()
-		user, err := users.GetUserBySubject(ctx, subject)
-		if errors.Is(err, sql.ErrNoRows) {
-			return apperr.Forbidden("no account for this login")
-		}
-		if err != nil {
-			utils.Logger(ctx).Error("failed to load user by subject", zap.String("event", "auth.verify"), utils.ErrField(err))
-			return apperr.NewInternalError("authentication failed")
-		}
-		c.Locals("user_id", user.ID)
-		c.Locals("role", user.Role)
-		c.SetUserContext(utils.WithLogger(ctx, utils.Logger(ctx).With(zap.String("actor_id", strconv.Itoa(user.ID)))))
-		return c.Next()
-	}
-}
-```
-
-## Handler (profile only)
-
-```go
-// internal/handlers/auth_handler.go
-package handlers
-
-import (
-	"context"
-	"database/sql"
-	"errors"
-
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
-
-	apperr "{module}/internal/errors"
-	"{module}/internal/models"
-	"{module}/internal/utils"
-)
-
-// ProfileReader is the slice of the repository this handler needs.
-type ProfileReader interface {
-	GetUserByID(ctx context.Context, id int) (*models.User, error)
-}
-
-// AuthHandler has no login: the SPA signs in at the IdP and sends its token. Logout is the SPA's
-// too (drop the token; the IdP's end-session endpoint if the project wants single logout).
-type AuthHandler struct {
-	users ProfileReader
-}
-
-func NewAuthHandler(users ProfileReader) *AuthHandler { return &AuthHandler{users: users} }
-
-// Register mounts the routes behind Auth.
-func (h *AuthHandler) Register(r fiber.Router) {
-	r.Get("/auth/profile", h.Profile)
-}
-
-// Profile returns the local user row (role included) for the signed-in subject.
-func (h *AuthHandler) Profile(c *fiber.Ctx) error {
-	userID, err := utils.GetUserIDAsInt(c)
-	if err != nil {
-		return apperr.Unauthorized("authentication required")
-	}
-	ctx := c.UserContext()
-	user, err := h.users.GetUserByID(ctx, userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return apperr.Unauthorized("authentication required")
-	}
-	if err != nil {
-		utils.Logger(ctx).Error("failed to load profile", zap.String("event", "auth.profile"), zap.Int("user_id", userID), utils.ErrField(err))
-		return apperr.NewInternalError("failed to load profile")
-	}
-	return utils.FlatSuccessObject(c, "profile loaded", "user", user)
-}
-```
-
 ## Repository
+
+MySQL. On PostgreSQL copy the listing of this model from `postgres.md` instead.
 
 ```go
 // internal/repository/user_repository.go
@@ -253,11 +141,11 @@ type UserRepository struct {
 
 func NewUserRepository(db *sql.DB) *UserRepository { return &UserRepository{db: db} }
 
-// GetUserBySubject returns the local user of an IdP subject, or sql.ErrNoRows.
+// GetUserBySubject returns the active local user of an IdP subject, or sql.ErrNoRows.
 func (r *UserRepository) GetUserBySubject(ctx context.Context, subject string) (*models.User, error) {
 	sqlStr, args, err := squirrel.Select("id", "subject", "username", "full_name", "role").
-		From("users").Where(squirrel.Eq{"subject": subject, "deleted_at": nil}).
-		PlaceholderFormat(squirrel.Question).ToSql() // Postgres: squirrel.Dollar
+		From("users").Where(squirrel.Eq{"subject": subject, "deleted_at": nil, "status": "active"}).
+		PlaceholderFormat(squirrel.Question).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("build query: %w", err)
 	}
@@ -268,10 +156,10 @@ func (r *UserRepository) GetUserBySubject(ctx context.Context, subject string) (
 	return &u, nil
 }
 
-// GetUserByID returns the user, or sql.ErrNoRows.
+// GetUserByID returns the active user, or sql.ErrNoRows.
 func (r *UserRepository) GetUserByID(ctx context.Context, id int) (*models.User, error) {
 	sqlStr, args, err := squirrel.Select("id", "subject", "username", "full_name", "role").
-		From("users").Where(squirrel.Eq{"id": id, "deleted_at": nil}).
+		From("users").Where(squirrel.Eq{"id": id, "deleted_at": nil, "status": "active"}).
 		PlaceholderFormat(squirrel.Question).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("build query: %w", err)
@@ -284,39 +172,21 @@ func (r *UserRepository) GetUserByID(ctx context.Context, id int) (*models.User,
 }
 ```
 
-## Routes
+## Wiring
+
+In `main`, after `validate` is built, in place of the starter's `api` group (its `/ping` route moves into `Register`). `Register` is in the shared file of the framework (`http-fiber/shared.md` or `http-echo/shared.md`). This model has no public route, so delete the `RegisterPublic` line of `Register`.
 
 ```go
-// internal/routes.go
-package internal
-
-import (
-	"database/sql"
-
-	"github.com/gofiber/fiber/v2"
-
-	"{module}/internal/handlers"
-	"{module}/internal/middleware"
-	"{module}/internal/models"
-	"{module}/internal/repository"
-	"{module}/internal/utils"
-)
-
-// Register mounts every route. The verifier is built once in main (it owns the JWKS refresh) and
-// passed in. Order: Auth first, then the protected routes (fail closed).
-func Register(app *fiber.App, db *sql.DB, verifier *utils.OIDCVerifier) {
 	users := repository.NewUserRepository(db)
 	authH := handlers.NewAuthHandler(users)
+	auth := middleware.Auth(verifier, users) // built once in main: it owns the JWKS refresh
 
-	api := app.Group("/api/v1", middleware.Auth(verifier, users))
-	authH.Register(api)
-	// feature routes mount on api; admin-only ones on a gated group:
-	admin := api.Group("/admin", middleware.RequireRoles(models.RoleAdmin))
-	_ = admin
-}
+	internal.Register(app, authH, auth)
 ```
 
 ## Test file (a local JWKS server from `httptest` and a generated RSA key; never the real IdP)
+
+`newServer` and `sendFunc` are in `auth_server_test.go` of the framework's shared file, so this test is the same on both.
 
 ```go
 // internal/handlers/auth_handler_test.go
@@ -336,10 +206,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/requestid"
 	"github.com/golang-jwt/jwt/v5"
-	"go.uber.org/zap"
 
 	"{module}/internal/handlers"
 	"{module}/internal/middleware"
@@ -393,12 +260,12 @@ func mint(t *testing.T, key *rsa.PrivateKey, kid, iss, aud, sub string, ttl time
 	return s
 }
 
-func do(t *testing.T, app *fiber.App, path, token string) (int, map[string]any) {
+func do(t *testing.T, send sendFunc, path, token string) (int, map[string]any) {
 	req := httptest.NewRequest("GET", path, nil)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	res, err := app.Test(req, -1)
+	res, err := send(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,19 +291,7 @@ func TestOIDCFlow(t *testing.T) {
 		"sub-alice": {ID: 3, Subject: "sub-alice", Username: "alice", FullName: "Alice", Role: models.RoleUser},
 		"sub-root":  {ID: 1, Subject: "sub-root", Username: "root", FullName: "Root", Role: models.RoleAdmin},
 	}}
-	app := fiber.New(fiber.Config{ErrorHandler: utils.ErrorHandler})
-	app.Use(requestid.New())
-	app.Use(middleware.RequestLogger(zap.NewNop()))
-	app.Use(middleware.Recover())
-	api := app.Group("/api/v1", middleware.Auth(verifier, users))
-	handlers.NewAuthHandler(users).Register(api)
-	api.Get("/admin/ping", middleware.RequireRoles(models.RoleAdmin), func(c *fiber.Ctx) error {
-		id, err := utils.GetUserIDAsInt(c)
-		if err != nil {
-			return err
-		}
-		return c.JSON(fiber.Map{"id": id})
-	})
+	app := newServer(middleware.Auth(verifier, users), nil, handlers.NewAuthHandler(users).Register)
 
 	good := mint(t, key, "k1", issuer, audience, "sub-alice", time.Hour)
 	if st, m := do(t, app, "/api/v1/auth/profile", good); st != 200 || m["user"].(map[string]any)["role"] != "user" {
@@ -472,8 +327,8 @@ func TestOIDCFlow(t *testing.T) {
 	}
 }
 
-func m0(t *testing.T, app *fiber.App, tok string) map[string]any {
-	_, m := do(t, app, "/api/v1/auth/profile", tok)
+func m0(t *testing.T, send sendFunc, tok string) map[string]any {
+	_, m := do(t, send, "/api/v1/auth/profile", tok)
 	return m["user"].(map[string]any)
 }
 ```

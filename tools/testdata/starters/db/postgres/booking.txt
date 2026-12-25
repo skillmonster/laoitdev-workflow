@@ -1,0 +1,4 @@
+
+func seatsLeft(ctx context.Context, db *pgxpool.Pool, event int, n *int) error {
+	return db.QueryRow(ctx, "SELECT seats_left FROM events WHERE id = $1", event).Scan(n)
+}

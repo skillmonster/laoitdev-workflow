@@ -1,7 +1,7 @@
 ---
 name: backend-error-validation
 description: >-
-  Error-handling and request-validation conventions for Go + Fiber APIs — typed errors, the mapping
+  Error-handling and request-validation conventions for Go APIs (Fiber or Echo) — typed errors, the mapping
   from error kind to HTTP status (422/404/409/400/500), keeping SQL/DB details out of client
   responses, the standard error body shape, and validate-tag-driven request validation returning
   field-level 422s. Use this whenever you handle or return an error, choose a status code, translate
@@ -12,9 +12,9 @@ description: >-
 
 # Backend Error Handling & Validation
 
-## Fiber version
+## Web framework
 
-The `c.BodyParser` sample below is the Fiber **v2** call. `backend-standard` selects `references/v2.md` or `references/v3.md` from `go.mod`. Read that file before copying the sample. On v3 the same check is `c.Bind().Body(&req)`; a parse failure is still 400 and field validation is still 422. Do not read the other Fiber reference.
+The rules here are the same on every framework. The calls that bind a body, a query and a path are in the framework reference that `backend-standard` selects from `go.mod` (`references/fiber-v3.md`, `fiber-v2.md` or `echo-v5.md`, section "Binding"). Read that one only.
 
 Errors are part of the API contract just like success payloads. The rules here exist to make errors
 **predictable** (same shape and status for the same kind of problem, everywhere) and **safe** (a
@@ -30,8 +30,8 @@ error — so the kind of failure determines the status code deterministically:
 |---|---|---|
 | `ValidationError` | **422** | Request body failed validation |
 | `EntityNotFound` | **404** | Record doesn't exist |
-| `EntityExists` / business conflict | **409** | Duplicate, or a rule that says "no" |
-| `BusinessError` | **400** | Bad request / constraint (e.g. can't delete, has dependencies) |
+| `EntityExists` | **409** | Duplicate of a unique value, and nothing else |
+| `BusinessError` | **400** | The body is not JSON, or a rule says "no": already cancelled, on loan, has dependents |
 | `InternalError` | **500** | DB/server failure — the catch-all for unexpected |
 
 Constructor style: `errors.EntityNotFound("User", id)`, `errors.EntityExists("User", "email")`,
@@ -79,36 +79,30 @@ One shape for every error, so clients parse it once:
 {
   "message": "human-readable summary",
   "code": "MACHINE_CODE",
-  "detail": "optional extra context",
   "errors": [ { "field": "email", "message": "..." } ]
 }
 ```
 
 `errors[]` is populated only for validation (422). Standard codes: `BAD_REQUEST`, `UNAUTHORIZED`,
-`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`, `VALIDATION_FAILED`. Both `message` and
-`detail` must be plain language — never `err.Error()` from the DB.
+`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`, `VALIDATION_FAILED`. `message`
+must be plain language — never `err.Error()` from the DB.
 
 ## Request validation
 
-Validation is tag-driven and runs in the handler, before the service. Two calls, one shape:
+Validation is tag-driven and runs in the handler, before the service. Two calls, in this order:
 
-```go
-if err := c.BodyParser(&req); err != nil {
-    return errors.NewBusinessError("invalid request body") // 400: malformed JSON (v3: `return err`, a *fiber.BindError is a 400)
-}
-if err := utils.ValidateRequest(h.validate, &req); err != nil {
-    return err                                             // 422: typed error with errors[], written by ErrorHandler
-}
-```
+1. **Bind** the body into a DTO. A failure means the JSON itself is broken: a **400**. On Fiber return
+   `errors.NewBusinessError("invalid request body")`; on Echo return the bind error itself, which also carries 413 and 415.
+2. **Validate** the DTO: `if err := utils.ValidateRequest(h.validate, &req); err != nil { return err }`.
+   The JSON parsed but a field is invalid: a typed **422** with per-field detail, written by `ErrorHandler`.
 
-`BodyParser` failing means the JSON itself is broken → **400**. Validation failing means the JSON
-parsed but a field is invalid → **422** with per-field detail. Keep those distinct.
+Keep those two distinct.
 
 **422 response** carries the offending fields:
 
 ```json
 {
-  "message": "Validation failed",
+  "message": "validation failed",
   "code": "VALIDATION_FAILED",
   "errors": [
     { "field": "email", "tag": "email", "message": "email must be a valid email address" }
@@ -122,7 +116,7 @@ Put the constraint on the DTO field (required/optional shape is in backend-reque
 
 | Kind | Tags |
 |---|---|
-| String | `required`, `min=N`, `max=N`, `email`, `url` |
+| String | `required`, `min=N`, `max=N` (characters), `maxbytes=N` (bytes: passwords for bcrypt), `email`, `url` |
 | Number | `required`, `min=N`, `max=N`, `gt=N`, `gte=N` |
 | Enum | `oneof=val1 val2` |
 | UUID | `uuid` |
@@ -131,26 +125,18 @@ Put the constraint on the DTO field (required/optional shape is in backend-reque
 ### Validate every input, not only the body
 
 Every input a handler reads goes through validation before the service call: body, query string,
-path params, and headers that carry data. A handler that only reads `c.Params("id")` still validates
-it. Fiber v3 shape (v2: `c.QueryParser` / `c.ParamsParser`, see the Fiber reference):
+path params, and headers that carry data. A handler that only reads a path id still validates
+it (`utils.PathID`). A query string or several path values are bound into their own DTO, then go
+through the same `ValidateRequest`.
 
-```go
-var q models.ListUsersQuery
-if err := c.Bind().Query(&q); err != nil {
-    return err                                             // 400: a *fiber.BindError, written by ErrorHandler
-}
-if err := utils.ValidateRequest(h.validate, &q); err != nil {
-    return err                                             // 422: field-level errors
-}
-```
-
-- Validate explicitly with `ValidateRequest`. Do not also plug the validator into Fiber
-  (`fiber.Config{StructValidator: ...}`): a validator error returned by `c.Bind()` is not a
-  `fiber.BindError`, carries no status and answers **500**, and it skips `HandleError`.
+- Validate explicitly with `ValidateRequest`. Do not also plug the validator into the framework
+  (`StructValidator` on Fiber v3, `Validator` on Echo): its error is not one of our typed errors, so
+  the 422 with `errors[]` is lost.
+- `ValidateRequest` also refuses a NUL or broken UTF-8 in any string of the DTO (422). Text that skips the DTO skips this check too, and PostgreSQL answers with an error that becomes a 500.
 - Shape rules (type, required, range, enum) go in tags. Business rules (exists, duplicate, state)
   stay in the service.
-- `errors[].field` comes from the field's tag name (`json`, `query` or `uri`), so it matches what the
-  client sent.
+- `errors[].field` comes from the field's binding tag (`json`, `query`, the path tag, `form`), so it matches what
+  the client sent.
 - Never write a per-entity id parser (`adjustmentPathID`). Use `utils.PathID(raw, max)` or a DTO; see
   `backend-standard` (Shared helpers) and `backend-request-response`.
 
@@ -168,8 +154,8 @@ return utils.FlatSuccessCreated(c, "user created", "user", user) // 201
 ```
 
 `utils.HandleError` writes nothing: it returns the error so the chain hands it to the app's one
-`fiber.ErrorHandler` (`utils.ErrorHandler`, set in `fiber.Config`), which maps a typed error to its
-status and body, a `*fiber.Error` (404, 405, 413 from the framework) to the same body shape, and
+error handler (`utils.ErrorHandler`, set in `main`), which maps a typed error to its
+status and body, a framework error (404, 405, 413) to the same body shape, and
 anything else to a generic 500. Because the handler returns the error, the request log line
 carries it as `err` (structured-logging); no handler or middleware writes an error body itself.
 Direct cases use the typed constructors: `errors.Unauthorized(...)`, `errors.Forbidden(...)`,
@@ -179,7 +165,7 @@ Direct cases use the typed constructors: `errors.Unauthorized(...)`, `errors.For
 
 **❌ Don't**
 - Return raw `err` or `%w`-wrap an error that reaches the client (leaks SQL/schema)
-- Put DB text in `message` / `detail`
+- Put DB text in `message`
 - Use 400 for field validation (it's 422) or 200 for a create (it's 201)
 - Log the error again in the handler after the service logged it
 - Return an untyped `error` from the service
@@ -189,6 +175,6 @@ Direct cases use the typed constructors: `errors.Unauthorized(...)`, `errors.For
 - Return typed errors from `internal/errors` with plain-language text
 - Log full detail server-side, return safe text to the client
 - Translate `sql.ErrNoRows` → `EntityNotFound` (404)
-- `BodyParser` fail → 400, `ValidateRequest` fail → 422
+- Bind fail → 400, `ValidateRequest` fail → 422
 - Bind query and path input into a DTO and validate it the same way
 - Return the typed error (or `utils.HandleError(c, err)`); `ErrorHandler` writes the one body

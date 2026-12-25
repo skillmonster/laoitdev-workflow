@@ -53,7 +53,7 @@ rows, err := r.db.QueryContext(ctx, sqlStr, args...)
 |---|---|
 | Exact match | `squirrel.Eq{"col": v}` |
 | IN list | `squirrel.Eq{"col": slice}` |
-| Partial / search | `squirrel.Like{"col": "%" + v + "%"}` |
+| Partial / search | `squirrel.Like{"col": utils.LikeContains(v)}` (escapes `%` and `_`) |
 | Date range | `squirrel.GtOrEq{...}` / `squirrel.LtOrEq{...}` |
 
 When a list endpoint filters, apply the **same filters/JOINs to the COUNT query and the SELECT
