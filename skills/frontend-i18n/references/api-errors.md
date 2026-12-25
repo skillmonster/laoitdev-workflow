@@ -9,6 +9,8 @@ One file for TanStack Start and Next.js, and for both response standards of the 
 | `detail` | none | the sentence |
 | `errors[]` of a 422 | `field`, `tag`, `message` | the same |
 
+An API that somebody else designed (`Response: external`) has neither shape: read `api-external.md` too; only `toAppError` changes.
+
 ## The helper
 
 Checked with `vitest` and `tsc`.

@@ -4,6 +4,8 @@ Status: approved and implemented on 2026-12-25, not committed. Test results: `do
 
 Changed while building: the checker is Python (`check-response.py`); one client helper reads both standards, so the frontend has no second copy; field texts use `errors.field.<tag>`; `FlatSuccessCreated` and `FlatSuccessArray` do not exist on `coded`, where the code sets the status.
 
+Added afterwards: `Response: external`, for a frontend or mobile app whose API somebody else designed (`frontend-i18n` `references/api-external.md`).
+
 ## Goal
 
 Add a second response standard with a 7-digit `code` paired with a fixed `message`. Projects on today's standard keep working with no edit. A project picks one, as it does with `Architecture:`.

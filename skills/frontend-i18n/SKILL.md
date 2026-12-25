@@ -126,7 +126,7 @@ Same idea, different spelling. The rule to carry: **one key per sentence, tags f
 
 Errors reach the user from two places and are translated differently:
 
-- **API errors on Start and Next.js** — the server side turns the Go body into an `AppError` and the component shows `errorText(error)`: the translation of its code (`common.errors.<code>`), then `errors.http.<status>`, then the server's own sentence. One helper serves both response standards (`classic` and `coded`). Read `references/api-errors.md` before you show an error or add a code.
+- **API errors on Start and Next.js** — the server side turns the Go body into an `AppError` and the component shows `errorText(error)`: the translation of its code (`common.errors.<code>`), then `errors.http.<status>`, then the server's own sentence. One helper serves both response standards (`classic` and `coded`). Read `references/api-errors.md` before you show an error or add a code, and `references/api-external.md` too when `AGENTS.md` says `Response: external` (a backend somebody else designed).
 - **Fields of a 422** — `fieldText(field)` under the input, by the rule that failed (`errors.field.<tag>`).
 - **Existing Vite apps** — `useAPIErrorTranslator()` (see `react-standard` → `references/api-error-translator.md`).
 

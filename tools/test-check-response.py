@@ -53,7 +53,7 @@ expect('nothing said, a registry', 0, 'Response: coded', CODED)
 expect('AGENTS.md above the repo', 0, 'Response: coded', {'AGENTS.md': 'Response: coded   # x\n', **{'app/' + k: v for k, v in CODED.items()}})
 expect('AGENTS.md says coded, code is classic', 1, 'the backend is classic', {'AGENTS.md': 'Response: coded\n', **GO})
 expect('AGENTS.md says classic, code is coded', 1, 'the backend is coded', {'AGENTS.md': 'Response: classic\n', **CODED})
-expect('a word that is no standard', 1, 'must be classic or coded', {'AGENTS.md': 'Response: numeric\n', **GO})
+expect('a word that is no standard', 1, 'must be classic, coded or external', {'AGENTS.md': 'Response: numeric\n', **GO})
 expect('bad argument', 2, 'Usage', GO, 'numeric')
 # answers by hand
 for line in ('return c.JSON(fiber.Map{"message": "deleted"})', '\t\t"code": "CONFLICT",', 'return fiber.NewError(409, "x")', 'return echo.NewHTTPError(409, "x")',
@@ -83,5 +83,11 @@ backend = {'api/' + k: v for k, v in CODED.items()}
 expect('a business code without a translation', 1, 'common.errors.4090101 has no translation', {**backend, 'app/' + EN: errors('4000301')}, 'coded', '@api')
 expect('a standard code needs none', 0, 'OK', {**backend, 'app/' + EN: errors('4090101')}, 'coded', '@api')
 expect('classic client of a coded backend', 1, 'the backend is coded', {**backend, 'app/' + EN: errors('CONFLICT')}, 'classic', '@api')
+# an API of somebody else
+hand = handler('return c.JSON(fiber.Map{"message": "x"})')
+expect('external, their Go code is not checked', 0, 'Response: external', {'AGENTS.md': 'Response: external\n', **GO, **hand})
+expect('external, but the backend is ours', 1, 'the backend is coded', {'AGENTS.md': 'Response: external\n', **CODED})
+expect('external, codes of any form', 0, 'OK', {EN: errors('user_email_taken', '1001', '4091100'), LO: errors('user_email_taken', '1001', '4091100')}, 'external')
+expect('external, one language short', 1, 'lo.json: common.errors.1001 is missing', {EN: errors('1001'), LO: errors()}, 'external')
 print('check-response failed' if bad else f'OK: check-response ({total} cases)')
 sys.exit(bad)

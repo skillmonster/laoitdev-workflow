@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """One response standard per API: name it, and find what belongs to the other one or to none.
 
-Usage: check-response.py <repo> [classic|coded] [backend repo]
+Usage: check-response.py <repo> [classic|coded|external] [backend repo]
 
 The standard is the argument, else the `Response:` line of the nearest AGENTS.md at or above the repo, else
-what the code shows (internal/errors/codes.go is coded). Prints "Response: classic | coded" and one line per
-problem.
+what the code shows (internal/errors/codes.go is coded). Prints "Response: classic | coded | external" and one
+line per problem. external is an API that somebody else designed: its Go code is not checked, and its codes may
+have any form.
 Go repo: the code is the standard that was asked for; no answer is written by hand (a body with "message" or
 "code", fiber.NewError, echo.NewHTTPError, a bare 4xx or 5xx status) outside internal/utils and tests. On
 classic only changed files are read, because an old project may be full of them. A line that is not an answer
@@ -21,6 +22,7 @@ import re
 import subprocess
 import sys
 
+STANDARDS = ('classic', 'coded', 'external')
 SKIP = {'node_modules', 'vendor', '.git', 'dist', 'build', '.next', '.output', '.dart_tool', 'coverage'}
 HAND = re.compile(
     r'"(message|code)"\s*:'
@@ -113,7 +115,7 @@ def check_client(repo, standard, backend):
     everything = set().union(*found.values()) if found else set()
     for f, keys in sorted(found.items()):
         for k in sorted(keys):
-            if bool(re.fullmatch(r'\d{7}', k)) != (standard == 'coded'):
+            if standard != 'external' and bool(re.fullmatch(r'\d{7}', k)) != (standard == 'coded'):
                 yield f'{f}: common.errors.{k} is not a {standard} code'
         for k in sorted(everything - keys):
             yield f'{f}: common.errors.{k} is missing (another language has it)'
@@ -129,15 +131,15 @@ def check_client(repo, standard, backend):
 
 
 def main(argv):
-    if (not 2 <= len(argv) <= 4 or not os.path.isdir(argv[1]) or (len(argv) > 2 and argv[2] not in ('classic', 'coded'))
+    if (not 2 <= len(argv) <= 4 or not os.path.isdir(argv[1]) or (len(argv) > 2 and argv[2] not in STANDARDS)
             or (len(argv) == 4 and not os.path.isdir(argv[3]))):
         print(__doc__.split('\n\n')[1], file=sys.stderr)
         return 2
     repo, backend = argv[1], argv[3] if len(argv) == 4 else None
     is_go = os.path.isfile(os.path.join(repo, 'go.mod')) or os.path.isdir(os.path.join(repo, 'internal/errors'))
     asked = argv[2] if len(argv) > 2 else declared(repo)
-    if asked not in (None, 'classic', 'coded'):
-        print(f'AGENTS.md says "Response: {asked}": it must be classic or coded')
+    if asked not in (None, *STANDARDS):
+        print(f'AGENTS.md says "Response: {asked}": it must be classic, coded or external')
         return 1
     shown = None
     if is_go or backend:
@@ -145,9 +147,12 @@ def main(argv):
     standard = asked or shown or 'classic'
     print(f'Response: {standard}')
     problems = []
-    if shown and shown != standard:
+    if shown and shown != standard and not (standard == 'external' and shown == 'classic'):
         problems.append(f'the backend is {shown} (internal/errors), but {standard} is asked for: one API has one standard')
-    problems += check_go(repo, standard) if is_go else check_client(repo, standard, backend)
+    if not is_go:
+        problems += check_client(repo, standard, backend)
+    elif standard != 'external':
+        problems += check_go(repo, standard)
     print('\n'.join(problems) if problems else 'OK: one response standard')
     return 1 if problems else 0
 

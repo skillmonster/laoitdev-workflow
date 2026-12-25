@@ -32,7 +32,7 @@ Core skills (read in full):
 
 1. Read `00-brief.md` and, if the task lists it, `01-design.md` with every page file its `File` column names. Copy every item under `Open questions` in `00-brief.md` that your contract does not settle into your own `Open questions`.
 2. Look at one existing endpoint of the same kind in the backend repo (path from `repos:`) to match field naming, envelope, pagination and error shape. `conventions:` in `AGENTS.md` decide naming (for example snake_case versus camelCase JSON), not the skill.
-2a. **Response standard.** The reference in the task's `references:` (`response-classic.md` or `response-coded.md`) gives the shape of every success and error; never use the other one. On `coded`, read `internal/errors/codes*.go` from `read-also:`, reuse a registered code when it fits, and take the next free case for a new one (a new subject takes the next free module). A new code goes in `New codes` and in the `Errors` table of its endpoint; you do not edit the registry.
+2a. **Response standard.** The reference in the task's `references:` (`response-classic.md` or `response-coded.md`) gives the shape of every success and error; never use the other one. On `coded`, read `internal/errors/codes*.go` from `read-also:`, reuse a registered code when it fits, and take the next free case for a new one (a new subject takes the next free module). A new code goes in `New codes` and in the `Errors` table of its endpoint; you do not edit the registry. On `external` the API is somebody else's: write down what the samples and documents named in the task show, field names and error bodies as they are, and never improve or complete them; what is not shown is an Open question.
 3. Write `docs/handoffs/<feature>/02-contract.md` from the template with `status: draft`. Required versus optional fields follow the skill's value-versus-pointer rule.
 
 Template:
@@ -46,7 +46,7 @@ status: draft
 ## Conventions applied
 - JSON field naming: <snake_case | camelCase> (source: AGENTS.md conventions or existing endpoint <path>)
 - Envelope: <shape, from the response helpers>
-- Response: <classic | coded> (source: `Response:` in AGENTS.md, or the backend code)
+- Response: <classic | coded | external> (source: `Response:` in AGENTS.md, or the backend code)
 - Auth: <how requests are authenticated: `HS256 JWT`, `session token` or `OIDC (<issuer>)`, from the `Auth:` line under `conventions:` in `AGENTS.md`, or `unknown` under Open questions; with JWT add "logout is client-side">
 
 ## Endpoints

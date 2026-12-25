@@ -72,6 +72,9 @@ feature.
 | `classic` | `references/response-classic.md` | `{ "message": "user with this email already exists", "code": "CONFLICT" }` |
 | `coded` | `references/response-coded.md` | `{ "code": "4090101", "message": "USER_EMAIL_ALREADY_EXISTS", "detail": "This e-mail is already in use." }` |
 
+- `external`: somebody else designed this API and it follows neither. The clients adapt to it (`frontend-i18n` `references/api-external.md`).
+  Go code of such an API keeps the errors and answers its handlers already have: read none of the two files, and bring in no
+  `internal/errors`.
 - No such line: `internal/errors/codes.go` exists → `coded`; anything else → `classic`. An empty repo → `classic`, unless the user chose.
 - The samples of the sibling skills are written in `classic`. On `coded`, replace their calls by the table at the end of `response-coded.md`; a call that is left does not compile.
 - `python3 <plugin-root>/tools/check-response.py <repo>` names the standard and fails on a mix or on an answer

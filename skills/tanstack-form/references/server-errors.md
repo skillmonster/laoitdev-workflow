@@ -7,21 +7,30 @@ The form checks the same rules first, so a 422 is rare: a rule only the server h
 import type { AnyFormApi } from '@tanstack/react-form'
 
 /**
- * Shows each text under its input until the user edits that field.
+ * Shows each text under its input until the user edits any field: only the server can say whether the
+ * values are right now, and an error that stayed on an untouched field would block the next save.
  * Returns the texts whose field is not in this form: show them in the toast.
  */
 export function setServerErrors(form: AnyFormApi, errors: Record<string, string[] | undefined>): string[] {
   const rest: string[] = []
+  const shown: string[] = []
   for (const [name, texts] of Object.entries(errors)) {
     if (!texts?.length) continue
     // instance: the input is on the screen. An error on a field nobody sees would block the form in silence.
     if (!form.fieldInfo[name]?.instance) { rest.push(...texts); continue }
+    shown.push(name)
     form.setFieldMeta(name, (meta) => ({
       ...meta,
       isTouched: true,                                              // App* fields show errors only after touch
       errorMap: { ...meta.errorMap, onSubmit: [{ message: texts.join(', ') }] },   // the shape of a Zod issue
     }))
   }
+  const sent = form.state.values
+  const subscription = form.store.subscribe(() => {
+    if (form.state.values === sent) return
+    subscription.unsubscribe()
+    for (const name of shown) form.setFieldMeta(name, (meta) => ({ ...meta, errorMap: { ...meta.errorMap, onSubmit: undefined } }))
+  })
   return rest
 }
 ```

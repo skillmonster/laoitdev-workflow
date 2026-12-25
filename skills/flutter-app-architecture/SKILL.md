@@ -140,6 +140,8 @@ class ApiFailure extends Failure {
 }
 ```
 
+On `Response: external` (an API somebody else designed) only the private constructor changes: it reads their shape, written from real answers (`frontend-i18n` `references/api-external.md`, sections 1 and 3). When that API answers 200 with an error in the body, a Dio interceptor rejects the response with a `DioException` before the datasource sees it.
+
 The page shows the translation of `messageKey`; when the key does not exist it shows `sentence`, on `coded` with the code behind it, never the raw `message`. A field error is `errors.field.<tag>` under its input. Every business code (it ends in `01` to `99`) has a text in every language, added in the change that adds the code.
 
 - Never put SQL/HTTP details or stack traces in a user message.
