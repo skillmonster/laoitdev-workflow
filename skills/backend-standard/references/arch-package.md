@@ -15,6 +15,7 @@ One Go package per business subject. Everything about a booking (its types, its 
       server.go              Server, Install (public routes, then the protected group)
       booking.go             handlers and routes of one subject
     config/ database/ errors/ middleware/ utils/     the starter, the same as in clean
+                             (with `Response: coded` every code is in errors/codes*.go, not in the subject)
   migrations/
 ```
 

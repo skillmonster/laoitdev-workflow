@@ -30,6 +30,9 @@ the linked skill:
 - **backend-error-validation** — typed errors, status codes, validation flow
 - **backend-logging** — who logs at what level
 
+**Response standard.** The listings are `Response: classic`. On `coded` (`backend-standard`, "Response router") copy them through the
+table of its `references/response-coded.md`, and register the module's codes first.
+
 Copy-adaptable code is in `references/` (generic `user`/`product` entities).
 
 ## Operation map

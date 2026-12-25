@@ -4,7 +4,7 @@ Latest patch on this major: check with `go list -m -versions github.com/gofiber/
 
 Import `github.com/gofiber/fiber/v2`. Handlers and helpers take `*fiber.Ctx`.
 
-Starter files: `assets/common/` and `assets/fiber-v2/`. The `http-fiber` files of the sibling skills are written for v3: apply the table below and leave everything else. Then read "Binding" and "`Architecture: package`" in `fiber-v3.md` through the same table. Never read `echo-v5.md` or an `http-echo` file.
+Starter files: `assets/common/`, `assets/fiber-v2/` and one folder of `assets/response/`. The `http-fiber` files of the sibling skills are written for v3: apply the table below and leave everything else. Then read "Binding" and "`Architecture: package`" in `fiber-v3.md` through the same table. Never read `echo-v5.md` or an `http-echo` file.
 
 | Fiber v3 sample | v2 |
 |---|---|

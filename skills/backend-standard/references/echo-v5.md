@@ -4,7 +4,7 @@ Latest patch: check with `go list -m -versions github.com/labstack/echo/v5` (v5.
 
 Import `github.com/labstack/echo/v5`; built-in middleware is `github.com/labstack/echo/v5/middleware`, imported as `echomw` because our own package is `middleware`. Handlers take `*echo.Context`. Middleware is `func(next echo.HandlerFunc) echo.HandlerFunc` and calls `next(c)`.
 
-Starter files: `assets/common/` and `assets/echo-v5/`. Samples of the sibling skills: their `http-echo` files; copy them as they are. Do not read `fiber-v2.md`, `fiber-v3.md` or an `http-fiber` file.
+Starter files: `assets/common/`, `assets/echo-v5/` and one folder of `assets/response/`. Samples of the sibling skills: their `http-echo` files; copy them as they are. Do not read `fiber-v2.md`, `fiber-v3.md` or an `http-fiber` file.
 
 ## Same name, other meaning
 

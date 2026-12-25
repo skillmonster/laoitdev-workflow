@@ -55,11 +55,13 @@ The frontend reference (`react-standard/references/core-infrastructure.md`) alre
 | `GET /api/v1/auth/profile` | any signed-in user | `{"message": "profile loaded", "user": {...}}` | 401 |
 | `POST /api/v1/auth/logout` (session only) | any signed-in user | `{"message": "logged out"}` | 401 |
 
+The bodies are `Response: classic`. On `coded` (`backend-standard`, "Response router") every answer also has its code: `2000004 LOGGED_IN`, `2000000 PROFILE_RETRIEVED`, `2000005 LOGGED_OUT`, `4010001 INVALID_CREDENTIALS` for a wrong name or password, `4030001 NO_ACCOUNT`, `4290001 TOO_MANY_LOGINS`. They are in the starter's `codes.go`; copy the listings through the table of `response-coded.md`.
+
 With JWT there is no logout endpoint: the client drops the token and the contract says so under the `Auth:` line. With OIDC there is no login endpoint: the SPA signs in at the IdP and sends its token. JSON naming follows `conventions:`; the samples use snake_case.
 
 ## 5. Shared code (every model)
 
-`errors.TooManyRequests` (429) is in the starter's `internal/errors/errors.go`; an older project adds it. The role constants and the DTOs are the same in every model:
+The 429 error is in the starter's `internal/errors/`; an older project adds it. The role constants and the DTOs are the same in every model:
 
 ```go
 // internal/models/auth.go

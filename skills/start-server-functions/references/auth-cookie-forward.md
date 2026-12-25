@@ -30,8 +30,8 @@ function outgoing(method?: string) {
   return { ...(pairs.length ? { cookie: pairs.join('; ') } : {}), ...(csrf && method && method !== 'GET' ? { 'x-csrf-token': csrf } : {}) }
 }
 
-async request<T>(path, r) {
-  if (!getCookie('sid')) throw new Error('Unauthorized')
+async request<T>(path: string, r: Req) {
+  if (!getCookie('sid')) throw new ApiError(clientError(401, 'UNAUTHENTICATED'))
   const res = await send(path, { ...r, headers: outgoing(r.method) })
   relay(res)                                             // rotation
   return parse<T>(res)

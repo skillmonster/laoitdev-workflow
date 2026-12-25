@@ -1,4 +1,5 @@
-// Package errors holds the project's typed errors (backend-error-validation). Each carries a
+// Package errors is the classic response standard (AGENTS.md "Response: classic"). It holds the
+// project's typed errors (backend-error-validation). Each carries a
 // plain-language message that is safe to show a client and the HTTP status it maps to. A service
 // logs the raw error itself and returns one of these; never %w-wrap a repository error into one.
 // No web framework import: the same file serves every framework.
@@ -71,6 +72,11 @@ func Forbidden(message string) *Error {
 func NewInternalError(message string) *Error {
 	return &Error{status: 500, code: CodeInternal, message: message}
 }
+
+// Internal and Unauthenticated are the two answers the shared starter files give. Both response
+// standards define them, so those files hold no code and no sentence.
+func Internal() *Error        { return NewInternalError("internal server error") }
+func Unauthenticated() *Error { return Unauthorized("authentication required") }
 
 // TooManyRequests is a 429 (a rate limit reached, e.g. the login limiter of backend-auth).
 func TooManyRequests(message string) *Error {

@@ -8,7 +8,6 @@ package handlers
 
 import (
 	"math"
-	"net/http"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/labstack/echo/v5"
@@ -110,7 +109,7 @@ func (h *UserHandler) DeleteUser(c *echo.Context) error {
 	if err := h.service.Delete(c.Request().Context(), id); err != nil {
 		return utils.HandleError(c, err)
 	}
-	return c.JSON(http.StatusOK, map[string]any{"message": "User deleted successfully"}) // no data field
+	return utils.FlatSuccessMessage(c, "User deleted successfully") // no data field
 }
 ```
 

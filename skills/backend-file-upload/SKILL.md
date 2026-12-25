@@ -27,6 +27,7 @@ them:
 - **backend-error-validation** — typed errors, status mapping (422/400/500), keeping internals out of responses
 - **backend-logging** — who logs at what level (handler + service; the S3 client stays logger-light)
 - **backend-request-response** — the multipart DTO and the `utils.FlatSuccess*` response helpers
+- **Response standard** — the samples are `Response: classic`; on `coded` (`backend-standard`, "Response router") each error text here becomes a code of the module that owns the file
 
 Full, copy-adaptable code is in `references/examples.md`.
 

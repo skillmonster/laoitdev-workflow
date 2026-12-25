@@ -152,3 +152,18 @@ New: `backend-standard` routes by framework (`fiber-v2`, `fiber-v3`, `echo-v5`, 
 | An agent on Fiber, `clean` or MySQL; `/review-standards code` on such a project | **not run** |
 | "Check, then write" of `squirrel-recipes.md` | run on PostgreSQL 17 in the dry run (borrow against delete); **not run** on MySQL |
 | The `go-samples` job in GitHub Actions | **not run** |
+
+## Response standards, classic and coded (after v0.11.1, 2026-12-25)
+
+New: `backend-standard` routes by `Response:` (`classic`, `coded`, from `AGENTS.md`; no line means what the code shows); starter files in `assets/response/`; `tools/check-response.py`; one client helper for both standards (`frontend-i18n` `references/api-errors.md`).
+
+| Check | Result |
+|---|---|
+| `tools/test-starters.sh`: starters and every listing on `classic`, and again on `coded` through the table of `response-coded.md`, on Fiber v2, Fiber v3 and Echo v5 | run: pass; with one row of the table removed the build fails |
+| `tools/test-check-response.py`: 40 cases, run by `check-plugin.sh` | run: pass |
+| Next.js 16.5.3 (next-safe-action 8.7.5, ky 2.3.0, next-intl 4.17.5), built from the listings, in a browser against a scaffolded Fiber v3 API of each standard: 422 under the field, 422 on a field that is not on the screen, duplicate, 500, panic, 401, success; and an API that is down | run: pass; three defects of the old samples fixed (`status`/`details` read from a body that has `code`/`errors`; a body ky 2 has already read; the renamed `prefixUrl`) |
+| TanStack Start 1.170.3, the same way, with login and an expired session | run: pass; four defects fixed (field errors dropped, `token` read instead of `session.token`, no session shown as "no connection", a crash after the redirect) |
+| `ApiFailure` of `flutter-app-architecture` | run with stand-in classes in plain Dart; **not run** in an app |
+| `bearer-refresh` and `cookie-forward` transports after the change | **not run** |
+| The agents and plan commands with `Response: coded` on a real feature | **not run** |
+| `coded` on PostgreSQL | **not run** (the answers do not depend on the engine) |

@@ -57,8 +57,6 @@ func Auth(verifier TokenVerifier) echo.MiddlewareFunc {
 package handlers
 
 import (
-	"net/http"
-
 	"github.com/go-playground/validator/v10"
 	"github.com/labstack/echo/v5"
 
@@ -110,7 +108,7 @@ func (h *AuthHandler) Logout(c *echo.Context) error {
 	if err := h.service.Logout(c.Request().Context(), token); err != nil {
 		return utils.HandleError(c, err)
 	}
-	return c.JSON(http.StatusOK, map[string]any{"message": "logged out"})
+	return utils.FlatSuccessMessage(c, "logged out")
 }
 
 func (h *AuthHandler) Profile(c *echo.Context) error {

@@ -70,11 +70,11 @@ import { createYourFeature } from '@/features/your-feature/actions'
 import { getCreateYourFeatureSchema } from '@/features/your-feature/schemas/your-feature.schema'
 
 export function YourFeatureForm() {
-  const { t } = useTranslation()
+  const t = useTranslations()
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   const { showSuccess, showError } = useSnackbar()
-  const { translateBusinessError } = useAPIErrorTranslator()
+  const errorText = useErrorText()   // frontend-i18n references/api-errors.md
   const schema = getCreateYourFeatureSchema(t)
 
   const { executeAsync, isPending } = useAction(createYourFeature)
@@ -84,8 +84,8 @@ export function YourFeatureForm() {
     validators: { onChange: schema },
     onSubmitInvalid: createOnSubmitInvalidFocusHandler(() => formRef.current),
     onSubmit: async ({ value }) => {
-      const result = await executeAsync(value).catch((error) => {
-        showError(translateBusinessError('INTERNAL', String(error)))
+      const result = await executeAsync(value).catch(() => {
+        showError(errorText(clientError(500, 'INTERNAL')))
         return undefined
       })
       if (!result) return
@@ -93,12 +93,14 @@ export function YourFeatureForm() {
       if (result.validationErrors) {
         // The client already validated with the same schema, so this means the
         // server rejected something the client couldn't know (uniqueness, business rules).
+        // Texts are already translated. Each goes under its input; the rest have no input here.
         const { formErrors, fieldErrors } = result.validationErrors
-        showError([...(formErrors ?? []), ...Object.values(fieldErrors ?? {}).flat()].map(t).join('\n'))
+        const rest = setServerErrors(form, fieldErrors)   // tanstack-form references/server-errors.md
+        if (rest.length + formErrors.length > 0) showError([...formErrors, ...rest].join('\n'))
         return
       }
       if (result.serverError) {
-        showError(translateBusinessError(result.serverError.status, result.serverError.message))
+        showError(errorText(result.serverError))
         return
       }
 
@@ -124,7 +126,7 @@ Notes on the shape of this:
 
 - **`executeAsync` throws on server errors**, unlike `execute`. The `.catch` above is the safety net; the `result.serverError` branch handles the normal case where the error was returned rather than thrown.
 - **Handle the result inside `onSubmit` rather than in `useAction` callbacks** when the form needs to stay open on failure — you keep the success/failure decision in one place and the form's `isSubmitting` stays true until you're done.
-- **Attaching server validation errors to fields** (rather than a toast) is done with `form.setFieldMeta(name, …)` to write an `errorMap` entry — check the installed TanStack Form version's API before relying on it. Because the same Zod schema runs on both sides, this path is rare; a toast is an acceptable default.
+- **Server validation errors go under their fields** with `setServerErrors` (`tanstack-form` → `references/server-errors.md`); a field the form does not have ends up in the toast, so nothing is lost.
 
 For an **edit** form, the only differences are `defaultValues` seeded from the server-fetched record and the action being `updateYourFeature` with the id included in the input.
 
@@ -139,7 +141,7 @@ const { execute, isPending } = useAction(deleteYourFeature, {
     setOpen(false)
   },
   onError: ({ error }) => {
-    if (error.serverError) showError(translateBusinessError(error.serverError.status, error.serverError.message))
+    if (error.serverError) showError(errorText(error.serverError))
   },
 })
 

@@ -110,7 +110,7 @@ func (h *UserHandler) DeleteUser(c fiber.Ctx) error {
 	if err := h.service.Delete(c.Context(), id); err != nil {
 		return utils.HandleError(c, err)
 	}
-	return c.JSON(fiber.Map{"message": "User deleted successfully"}) // no data field
+	return utils.FlatSuccessMessage(c, "User deleted successfully") // no data field
 }
 ```
 

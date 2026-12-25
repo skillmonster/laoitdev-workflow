@@ -33,6 +33,7 @@ Core skills (read in full):
 
 1. Read `00-brief.md` and, if the task lists it, `01-design.md` with every page file its `File` column names. Copy every item under `Open questions` in `00-brief.md` that your contract does not settle into your own `Open questions`.
 2. Look at one existing endpoint of the same kind in the backend repo (path from `repos:`) to match field naming, envelope, pagination and error shape. `conventions:` in `AGENTS.md` decide naming (for example snake_case versus camelCase JSON), not the skill.
+2a. **Response standard.** The reference in the task's `references:` (`response-classic.md` or `response-coded.md`) gives the shape of every success and error; never use the other one. On `coded`, read `internal/errors/codes*.go` from `read-also:`, reuse a registered code when it fits, and take the next free case for a new one (a new subject takes the next free module). A new code goes in `New codes` and in the `Errors` table of its endpoint; you do not edit the registry.
 3. Write `docs/handoffs/<feature>/02-contract.md` from the template with `status: draft`. Required versus optional fields follow the skill's value-versus-pointer rule.
 
 Template:
@@ -46,6 +47,7 @@ status: draft
 ## Conventions applied
 - JSON field naming: <snake_case | camelCase> (source: AGENTS.md conventions or existing endpoint <path>)
 - Envelope: <shape, from the response helpers>
+- Response: <classic | coded> (source: `Response:` in AGENTS.md, or the backend code)
 - Auth: <how requests are authenticated: `HS256 JWT`, `session token` or `OIDC (<issuer>)`, from the `Auth:` line under `conventions:` in `AGENTS.md`, or `unknown` under Open questions; with JWT add "logout is client-side">
 
 ## Endpoints
@@ -64,7 +66,13 @@ status: draft
 - Errors:
   | Status | When | Body |
   |---|---|---|
+  <on `coded` the columns are Code, Message, Detail, When: `4090101 | USER_EMAIL_ALREADY_EXISTS | This e-mail is already in use. | the e-mail belongs to another user`>
 - Pagination/filters: <fields and defaults, or "none">
+
+## New codes
+<`coded` only, else delete this section: every code that is not in the registry yet, success included>
+| Code | Message | Detail | Kind (success, validation, standard, business) |
+|---|---|---|---|
 
 ## Shared types
 <named DTOs reused by several endpoints>
@@ -73,4 +81,4 @@ status: draft
 - <list, or "none">
 ```
 
-Standards check items for this role: every field has a type and required/optional marking; nested relations are objects, not bare foreign-key ids; every endpoint lists its error statuses; every endpoint has a `Who:` line (`unknown` goes under Open questions); naming matches the conventions line; no application code was written; every `Rule:` of `00-brief.md` that refuses or limits an action appears as an error status on the endpoint it affects; 422 appears only on an endpoint that has input to validate; an approve, decline or confirm endpoint carries what the decider reviewed (a percent, an amount, a version), or says why not; every state a thing can reach has a way out or is marked final.
+Standards check items for this role: every field has a type and required/optional marking; nested relations are objects, not bare foreign-key ids; every endpoint lists its error statuses; every answer has the shape of the project's response standard, and on `coded` each code exists in the registry or in `New codes`, starts with its HTTP status, and no number or name is used twice; every endpoint has a `Who:` line (`unknown` goes under Open questions); naming matches the conventions line; no application code was written; every `Rule:` of `00-brief.md` that refuses or limits an action appears as an error status on the endpoint it affects; 422 appears only on an endpoint that has input to validate; an approve, decline or confirm endpoint carries what the decider reviewed (a percent, an amount, a version), or says why not; every state a thing can reach has a way out or is marked final.

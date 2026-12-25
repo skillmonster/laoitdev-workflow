@@ -48,8 +48,9 @@ The namespace layout carries over unchanged between frameworks — only the file
 | `validation.*` | Generic client-side validation messages | `validation.required`, `validation.maxLength` |
 | `<feature>.*` | Everything specific to one feature | `ministries.createSuccess`, `ministries.title` |
 | `<feature>.validation.*` | Validation messages only that feature uses | `ministries.validation.codeFormat` |
-| `errors.*` | API/business errors by category | `errors.http.404`, `errors.unauthenticated.expired` |
-| `apiValidation.*` | Server-side field validation, matched by message pattern | `apiValidation.required` |
+| `errors.*` | API/business errors by category | `errors.http.404`, `errors.field.required`, `errors.unknown` |
+| `common.errors.<code>` | One error code of the Go API | `common.errors.4090101` (`coded`), `common.errors.CONFLICT` (`classic`) |
+| `apiValidation.*` | Existing Vite apps only: server-side field validation, matched by message pattern | `apiValidation.required` |
 
 Use **camelCase** for key segments (`createSuccess`, never `create_success`). Nest under the feature name so a feature's keys can be found, reviewed, and deleted as a unit.
 
@@ -125,14 +126,11 @@ Same idea, different spelling. The rule to carry: **one key per sentence, tags f
 
 Errors reach the user from two places and are translated differently:
 
-- **API/business errors** — the backend returns a status code and message. Translate by code, never by displaying the raw backend string. On Vite this is `useAPIErrorTranslator()` (see `react-standard` → `references/api-error-translator.md`); on Start the server function throws a typed error that carries the Go API's `code` and the component translates by that code; on Next.js the Server Action normalizes the error first (see `nextjs-server-actions`). Both end at `errors.*` keys.
-- **Module-specific operation errors** — a flat map under `common.errors.<CODE>` looked up by code with a fallback:
+- **API errors on Start and Next.js** — the server side turns the Go body into an `AppError` and the component shows `errorText(error)`: the translation of its code (`common.errors.<code>`), then `errors.http.<status>`, then the server's own sentence. One helper serves both response standards (`classic` and `coded`). Read `references/api-errors.md` before you show an error or add a code.
+- **Fields of a 422** — `fieldText(field)` under the input, by the rule that failed (`errors.field.<tag>`).
+- **Existing Vite apps** — `useAPIErrorTranslator()` (see `react-standard` → `references/api-error-translator.md`).
 
-```ts
-showError(t(`common.errors.${error.code}`, { defaultValue: error.message }))
-```
-
-When the backend adds a code, register it in both locale files at the same time.
+When the backend adds a code, register it in every locale file at the same time.
 
 ---
 
@@ -143,7 +141,7 @@ When the backend adds a code, register it in both locale files at the same time.
 3. Add it to the **Lao** message file — same change, not "later".
 4. Use it through the framework's translator; never inline the string as a fallback "just for now".
 5. If it's a validation message, wire it through the schema factory rather than the component.
-6. If it's an API error code, register it in the error translator too.
+6. If it's an API error code: `references/api-errors.md` (on an existing Vite app, the error translator).
 
 ---
 

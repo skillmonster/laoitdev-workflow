@@ -8,7 +8,7 @@ The browser never sees the Go API's credentials. A server function logs in, the 
 | `bearer-refresh` | returns an access token and a rotating refresh token | `auth-refresh.md` |
 | `cookie-forward` | sets its own session cookie (and maybe its own CSRF token) | `auth-cookie-forward.md` |
 
-The project records the choice at scaffold time (`auth transport:` under `conventions:` in `AGENTS.md`) and `.env` sets `AUTH_TRANSPORT`. **Read only the matching file.** Everything on this page is the same for all three: handlers, `globalAuth`, `apiFor`, `failApi`, `getMeFn`, permissions, `/forbidden`, probes. Swapping the model changed only the transport files, not one handler *(checked: the same build ran all three against a fake Go API in each mode)*.
+The project records the choice at scaffold time (`auth transport:` under `conventions:` in `AGENTS.md`) and `.env` sets `AUTH_TRANSPORT`. **Read only the matching file.** Everything on this page is the same for all three: handlers, `globalAuth`, `apiFor`, `failApi`, `failForm`, `getMeFn`, permissions, `/forbidden`, probes. Swapping the model changed only the transport files, not one handler *(checked: the same build ran all three against a fake Go API in each mode)*.
 
 Checked on a production build with a fake Go API, `curl` and a real browser. Not checked: a real Go API, HTTPS (`Secure`, the `__Host-` prefix), more than one server instance.
 
@@ -16,6 +16,7 @@ Checked on a production build with a fake Go API, `curl` and a real browser. Not
 
 ```ts
 // core/api/transports/types.ts  (the interface; one implementation per model)
+export type Req = { method?: string; body?: unknown; headers?: Record<string, string>; requestId?: string }
 export type Transport = {
   hasSession: () => boolean                                   // read by globalAuth: is a session cookie present?
   login: (c: { email: string; password: string }) => Promise<'ok' | 'invalid_credentials'>
@@ -34,7 +35,22 @@ export function transport(): Transport {
 }
 ```
 
-The HTTP layer is shared (`core/api/server-api.ts`, server only): `ApiError(status, code)` (the code, never the raw body), `send(path, { method, body, headers, requestId })` (the one `fetch`; adds `content-type` and `x-request-id`) and `parse<T>(res)` (throws `ApiError` on non-2xx). A transport adds its credentials and calls them.
+The HTTP layer is shared (`core/api/server-api.ts`, server only): `ApiError` (below), `send(path, { method, body, headers, requestId })` (the one `fetch`; adds `content-type` and `x-request-id`) and `parse<T>(res)` (throws `ApiError` on non-2xx). A transport adds its credentials and calls them.
+
+```ts
+// core/api/server-api.ts (the error part)
+import { toAppError, type AppError } from './api-error'          // frontend-i18n references/api-errors.md
+
+export class ApiError extends Error {
+  constructor(readonly info: AppError) { super(info.code) }      // the message is the code, never the raw body
+  get status() { return this.info.status }
+  get code() { return this.info.code }
+}
+export async function parse<T>(res: Response): Promise<T> {
+  if (!res.ok) throw new ApiError(toAppError(res.status, await res.json().catch(() => undefined)))
+  return (res.status === 204 ? undefined : await res.json()) as T
+}
+```
 
 ## Login, logout, getMe (the same for every transport)
 
@@ -45,9 +61,9 @@ export const loginFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     try {
       const r = await transport().login(data)
-      return r === 'ok' ? { ok: true as const } : { ok: false as const, error: r }   // one code, no hint which part failed
-    } catch {
-      throw new Error('Request failed')                         // never the upstream message
+      return r === 'ok' ? { ok: true as const } : { ok: false as const, error: clientError(401, 'INVALID_CREDENTIALS') }   // no hint which part failed
+    } catch (e) {
+      return failForm(e)                                        // 422 fields, 429, 5xx: never the upstream message
     }
   })
 
@@ -117,7 +133,7 @@ beforeLoad: ({ context }) => requirePermission(context.me, 'categories:read'),
 | a Go API `403` on a page's data call | `failApi(e, { onForbidden: 'redirect' })` sent the caller to `/forbidden` *(checked)* |
 | a rejected cookie in `getMeFn` | `Set-Cookie: session=; Max-Age=0`, `me: null`, then `/login` *(checked)* |
 
-This is **UX**. The hidden button is not protection: every call still goes to the Go API, which answers `403`. A write `403` returns the code `forbidden` to the form (`failApi` default mode); this path was not run end to end. `getMeFn` runs once per client navigation in the layout `beforeLoad` *(checked: one RPC per navigation)*; keep the answer small, or move it to a loader with a `staleTime` if that cost matters.
+This is **UX**. The hidden button is not protection: every call still goes to the Go API, which answers `403`. A write `403` comes back to the form as data (`failForm`). `getMeFn` runs once per client navigation in the layout `beforeLoad` *(checked: one RPC per navigation)*; keep the answer small, or move it to a loader with a `staleTime` if that cost matters.
 
 Declare the `redirect` search param with a validator that accepts only same-app paths:
 
@@ -153,15 +169,23 @@ export function failApi(e: unknown, opts: { loginRedirect?: string; onForbidden?
   if (e instanceof ApiError) {
     if (e.status === 401) { transport().clear(); throw redirect({ to: '/login', search: { redirect: loginRedirect } }) }
     if (e.status === 403 && onForbidden === 'redirect') throw redirect({ to: '/forbidden' })   // a page's data call
-    throw new Error(e.code)                      // a code the UI maps to a translation, e.g. category_exists, forbidden
+    throw new Error(e.code)                      // a code the UI maps to a translation: 4030000, FORBIDDEN
   }
   throw new Error('request_failed')              // never an upstream or caught message (see start-standard references/errors.md)
 }
-// in a handler:  try { return await apiFor(context.requestId).post(...) } catch (e) { return failApi(e) }
+
+/** For a write: the error comes back as data, because a thrown one keeps only its message. */
+export function failForm(e: unknown): { ok: false; error: AppError } {
+  if (!(e instanceof ApiError)) return { ok: false, error: clientError(503, 'UNAVAILABLE') }   // Go did not answer: log e first (start-standard logging.md)
+  if (e.status === 401) return failApi(e)                                                      // session ended: redirect
+  return { ok: false, error: e.info }
+}
+// a read:   try { return await apiFor(context.requestId).get(...) } catch (e) { return failApi(e) }
+// a write:  try { return { ok: true as const, data: await apiFor(context.requestId).post(...) } } catch (e) { return failForm(e) }
 // in a page's loader function:  return failApi(e, { onForbidden: 'redirect' })
 ```
 
-A rejected credential gave `307` to `/login`, the cookies cleared, no data *(checked)*. A duplicate name showed `category_exists`, not a raw message *(checked)*. The full feature pattern: `references/crud.md`.
+A rejected credential gave `307` to `/login`, the cookies cleared, no data *(checked)*. A duplicate name showed the text of its code, not a raw message *(checked)*. The full feature pattern: `references/crud.md`.
 
 ## What the checks showed
 

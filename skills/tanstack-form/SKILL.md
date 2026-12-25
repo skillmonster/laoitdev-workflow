@@ -307,5 +307,6 @@ The container markup (sticky positioning, spacing, cancel/submit row) is a page-
 - `references/reactivity.md` — useSelector cascade reset, form.Subscribe patterns
 - `references/form-composition.md` — withFieldGroup, useTypedAppFormContext, useFormContext, extended withForm
 - `references/form-groups.md` — form.FormGroup, multi-step wizard pattern, per-step Zod schemas, group object API
+- `references/server-errors.md` — `setServerErrors`: the fields of a 422 under their inputs
 - `references/focus-management.md` — focusFirstInvalidField and the lint-safe `onSubmitInvalid` shape
 - For filter forms synced with URL — see `frontend-filter-pattern` skill

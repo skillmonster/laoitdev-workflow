@@ -45,7 +45,7 @@ export const getOrder = createServerFn({ method: 'GET' })   // 1. no .middleware
     try {
       return await apiFor(context.requestId).get<Order>(`orders/${data.id}`)   // 3: the Go API decides access
     } catch (e) {
-      return failApi(e)                                      // 401 -> /login, 403 or other -> a safe code
+      return failApi(e)                                      // 401 -> /login, 403 or other -> a safe code; a write returns failForm(e) instead
     }
   })
 ```
@@ -53,7 +53,7 @@ export const getOrder = createServerFn({ method: 'GET' })   // 1. no .middleware
 - `.validator()` is the method name in 1.170.1; `.inputValidator()` does not exist *(checked)*.
 - The call takes one argument: `getOrder({ data: { id } })`.
 - Files: `*.functions.ts` hold the `createServerFn` wrappers and are safe to import anywhere with a static import (the build swaps the handler for a network stub in the browser). `*.server.ts` hold helpers (API client, `apiFor`) imported only inside handlers. Never `await import()` a server function.
-- Errors: `throw new Error('...')` reaches the caller as a message. `throw redirect({ to: '/login' })` and `throw notFound()` are handled by the router. Zod validator failures reach the browser as a raw JSON list of issues *(checked)*: never print `error.message` for them.
+- Errors: `throw new Error('...')` reaches the caller as a message and nothing else: no code, no fields. An error the form must show is returned, not thrown. `throw redirect({ to: '/login' })` and `throw notFound()` are handled by the router. Zod validator failures reach the browser as a raw JSON list of issues *(checked)*: never print `error.message` for them.
 - **Return an object, never `null` or `undefined`.** A function that returned `null` left `result.response` undefined in the request middleware and the logger crashed with HTTP 500 *(checked)*. Return `{ me }`, not `me`.
 
 ## Authentication in one place (fail-closed)
@@ -91,7 +91,7 @@ const mutation = useMutation({                            // only when @tanstack
 
 ## Calling the Go API
 
-`core/api/server-api.ts` (server only) holds one `send` (the only `fetch`; adds `x-request-id`), one `parse` and `ApiError(status, code)`; it never puts the raw body in a message. Credentials come from the **transport** that matches the Go API's auth model: `bearer`, `bearer-refresh` or `cookie-forward` (`AUTH_TRANSPORT`, recorded as `auth transport:` in `AGENTS.md`). Handlers never see it: they call `apiFor(context.requestId).get(...)`. A 401 means the session ended: every handler catches with `failApi(e)`. Interface, `apiFor`, `failApi` and the transport table: `references/auth-bff.md`.
+`core/api/server-api.ts` (server only) holds one `send` (the only `fetch`; adds `x-request-id`), one `parse` and `ApiError`, which carries an `AppError` (`{ status, code, text, fields }`, `frontend-i18n` → `references/api-errors.md`); it never puts the raw body in a message. Credentials come from the **transport** that matches the Go API's auth model: `bearer`, `bearer-refresh` or `cookie-forward` (`AUTH_TRANSPORT`, recorded as `auth transport:` in `AGENTS.md`). Handlers never see it: they call `apiFor(context.requestId).get(...)`. A 401 means the session ended: every read catches with `failApi(e)` and every write with `failForm(e)`, which returns the error as data so that the form gets the code, the text and the fields. Interface, `apiFor`, `failApi`, `failForm` and the transport table: `references/auth-bff.md`.
 
 ---
 
@@ -121,7 +121,7 @@ A review accepts a server function only when the probes in `references/probes.md
 ## References
 
 - `references/global-auth.md` — the global middleware, `PUBLIC_DIRS`, stacking middleware, what was checked
-- `references/auth-bff.md` — the transport interface, login, logout, `getMe` with permissions, the `_layout` guard, `/forbidden`, `apiFor`, `failApi`, safe redirect
+- `references/auth-bff.md` — the transport interface, login, logout, `getMe` with permissions, the `_layout` guard, `/forbidden`, `apiFor`, `failApi`, `failForm`, safe redirect
 - `auth-bearer.md`, `auth-refresh.md`, `auth-cookie-forward.md` — read only the one for the project's `auth transport:`
 - `references/probes.md` — the security probes with commands and expected results
 - `references/crud.md` — a whole feature (list, create, edit, delete) without Query, form and error rules
