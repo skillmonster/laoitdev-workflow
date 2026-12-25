@@ -3,7 +3,7 @@
 A planning and review workflow for coding agents, with the stack skills it relies on.
 You describe a feature; the workflow writes a checked plan, waits for your approval, and only then runs the work, one sub-agent per task, with review gates along the way.
 
-Supported stacks: Go backends on Fiber or Echo v5 (layered or package-by-subject architecture; plain or 7-digit coded responses; MySQL or PostgreSQL), TanStack Start or Next.js frontends (MUI or shadcn/ui; projects that already use a React SPA on Vite keep working), and Flutter apps.
+Supported stacks: Go backends on Fiber or Echo v5 (layered or package-by-subject architecture; plain or 7-digit coded responses, or a client for an API somebody else designed; MySQL or PostgreSQL), TanStack Start or Next.js frontends (MUI or shadcn/ui; projects that already use a React SPA on Vite keep working), and Flutter apps.
 
 | Host | Status |
 |---|---|
@@ -21,7 +21,7 @@ Test results and the facts each host setup rests on are in [`docs/hosts.md`](doc
 | Workflow rule | `agent-workflow`: routes requests to the plan skills, defines review gates and skill lookup. A SessionStart hook injects it into every session whose workspace has an `AGENTS.md` with `repos:` (one notice line elsewhere) |
 | Stack skills | `backend-*`, `frontend-*`, `flutter-*`, `start-*`, `nextjs-*`, `react-standard` (existing Vite projects), `tanstack-*`, `zod-schema`, `zustand-store`, `github-flow`, `observability` (opt-in: Grafana, Loki, Prometheus, Tempo), `ponytail`, `ponytail-review` and others (68 skills in total) |
 | Sub-agents | `designer`, `contract`, `backend`, `frontend`, `mobile`. Bundled for Claude Code; for Codex and Cursor they are installed once with `tools/install-agents.sh` (see Install). Without them plans run with `Execution: inline` |
-| Tools | `tools/resolve-skill.sh` (finds a skill, nearest copy first), `tools/check-plugin.sh` (static checks), `tools/build-hosts.sh` (generates per-host agent files), `tools/install-agents.sh` (opt-in install of agents for Codex and Cursor), `tools/handoff-status.sh` (status of handoff files for `/team-status`), `tools/check-raw-sql.sh` (lists new raw SQL in a Go repo), `tools/check-framework.sh` (names the web framework of a Go repo and finds code of another one), `tools/test-starters.sh` (builds and tests the Go code of the skills on every framework; `--db` also runs its SQL on MySQL and PostgreSQL in docker), `tools/scaffold-be.sh` (copies the `backend-standard` starter into a new Go project; `/project-scaffold` runs it) |
+| Tools | `tools/resolve-skill.sh` (finds a skill, nearest copy first), `tools/check-plugin.sh` (static checks), `tools/build-hosts.sh` (generates per-host agent files), `tools/install-agents.sh` (opt-in install of agents for Codex and Cursor), `tools/handoff-status.sh` (status of handoff files for `/team-status`), `tools/check-raw-sql.sh` (lists new raw SQL in a Go repo), `tools/check-framework.sh` (names the web framework of a Go repo and finds code of another one), `tools/check-response.py` (names the response standard of a repo and finds a mix, an answer written by hand or a missing translation), `tools/test-starters.sh` (builds and tests the Go code of the skills on every framework; `--db` also runs its SQL on MySQL and PostgreSQL in docker), `tools/scaffold-be.sh` (copies the `backend-standard` starter into a new Go project; `/project-scaffold` runs it) |
 
 Skill lookup order: project folders (`.cursor/skills`, `.claude/skills`, `.agents/skills`, walking up from the repo), then `~/.cursor/skills`, `~/.agents/skills`, `~/.claude/skills`, then this plugin's `skills/`. The nearest copy wins whole, with no merging, so a project can override any skill.
 
@@ -35,6 +35,15 @@ From GitHub (or a local folder):
 claude plugin marketplace add skillmonster/laoitdev-workflow
 claude plugin install laoitdev-workflow@laoitdev
 ```
+
+To update later, then start a new session:
+
+```bash
+claude plugin marketplace update laoitdev
+claude plugin update laoitdev-workflow@laoitdev
+```
+
+What changed, and what to check in existing projects, is in the [release notes](https://github.com/skillmonster/laoitdev-workflow/releases). The plugin never changes code that is already written.
 
 `--scope user` (default) installs for every project on your machine, `--scope project` shares it through the repository's `.claude/settings.json`, and `--scope local` limits it to one repository on your machine.
 
@@ -68,6 +77,20 @@ Work in the project you are building (the workspace), not in this repository.
 **1. Once per workspace, run `/project-profile`.** It scans the repos (Go backend, React or Next frontend, Flutter app), proposes an `AGENTS.md` (repo roles, `verify:` commands, conventions, `Domain:`, `Sector:`), checks it, and writes the file only after you confirm.
 
 **1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (backend framework (Fiber or Echo), architecture and response standard, database, auth model, roles, frontend framework (TanStack Start or Next.js), UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go API with login, TanStack Start or Next.js app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
+
+**1c. How the API answers (`Response:` in `AGENTS.md`).** One line decides the shape of every success and error, and the agents, plans and reviews follow it:
+
+| `Response:` | For | An error |
+|---|---|---|
+| `classic` (default) | every project so far; the kind of error is enough | `{ "message": "user with this email already exists", "code": "CONFLICT" }` |
+| `coded` | several clients, many business rules or several languages | `{ "code": "4090101", "message": "USER_EMAIL_ALREADY_EXISTS", "detail": "This e-mail is already in use." }` |
+| `external` | a frontend or mobile app whose API somebody else designed | theirs; one file on our side adapts it, written from real answers |
+
+A project without the line is `classic` unless it has `internal/errors/codes.go`, so existing projects need no edit. `/project-scaffold` asks for a new one. Do not move a running API from `classic` to `coded` as part of a feature: it breaks every client that reads `code` or shows `message`. Rules: [`response-classic.md`](skills/backend-standard/references/response-classic.md), [`response-coded.md`](skills/backend-standard/references/response-coded.md), [`api-external.md`](skills/frontend-i18n/references/api-external.md). To check a repo yourself, from this folder:
+
+```bash
+python3 tools/check-response.py <repo>
+```
 
 **2. Ask for a feature.** The workflow rule routes the request, or you can run the command yourself:
 
@@ -136,7 +159,8 @@ docs/hosts.md          host facts and test status
 
 ```bash
 bash tools/build-hosts.sh       # regenerate agents/, codex/agents/, cursor/agents/ after editing agents-src/
-bash tools/check-plugin.sh      # static checks: skill names, referenced paths, JSON, leftovers, stale generated files
+bash tools/check-plugin.sh      # static checks: skill names, referenced paths, JSON, leftovers, stale generated files, and the tests of the checkers
+bash tools/test-starters.sh     # builds and tests every Go sample on each framework and both response standards (needs go; --db also needs docker)
 claude plugin validate .        # Claude Code manifest check
 ```
 
