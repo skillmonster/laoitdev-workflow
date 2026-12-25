@@ -1,6 +1,6 @@
 # The booking example of `Architecture: package`, on pgx
 
-`backend-standard` `references/arch-package.md` holds the rules, the type, its test and the MySQL form of this example. On `pgxpool` these two files replace its `service.go` and `sql.go`.
+`backend-standard` `references/arch-package.md` holds the rules, the type, its test and the MySQL form of this example. On `pgxpool` these two files replace its `service.go` and `sql.go`. The errors are `Response: classic`; on `coded` replace them by the table of `backend-standard` `references/response-coded.md`.
 
 ```go
 // internal/booking/service.go
