@@ -41,10 +41,24 @@ Frontend role:
 
 ## 3. Write the plan
 
-`docs/handoffs/project-scaffold/00-brief.md` (minimal: `status: draft`, `Resolved stack` per role, `Goal: a running app per role with plumbing and login`, `Scope:` the answers, `Open questions:` what Q3/Q7 left open) and `docs/handoffs/project-scaffold/plan-scaffold.md` with the `plan-be`/`plan-fe` header fields (`Project`, `Resolved stack`, `Skills loaded`, `Version gaps`, `Execution: sub-agent (scaffold)`, `Invariants`, `Baseline: none (new project)`) plus two header lines of its own:
+`docs/handoffs/project-scaffold/00-brief.md` (minimal: `status: draft`, `Resolved stack` per role, `Goal: a running app per role with plumbing and login`, `Scope:` the answers, the first user of Q3 included, `Open questions:` what Q3/Q7 left open) and `docs/handoffs/project-scaffold/plan-scaffold.md` with the `plan-be`/`plan-fe` header fields (`Project`, `Resolved stack`, `Skills loaded`, `Version gaps`, `Execution: sub-agent (scaffold)`, `Invariants`, `Baseline: none (new project)`) plus two header lines of its own:
 
 - `Caps: scaffold` (the plan review does not hold these tasks to the file and endpoint caps; they copy starters and tested listings)
-- `AGENTS.md lines:` the exact lines the approval adds: `Database: <mysql | postgres>` and `Architecture: <clean | package>` when missing, and under `conventions:` `Auth: HS256 JWT | session token | OIDC (<issuer>)`, `Roles: <list>`, `Auth transport: <bearer | bearer-refresh | cookie-forward>` (a Start frontend only), `Frontend: <TanStack Start | Next.js> + <MUI | shadcn>; languages: <list>`, `UI style: <style>; personality: <row>; brand: <#hex | starter>; dark mode: <yes | no>` (Q8), and, when the profile has no `Design:` line, the top-level `Design: { system: docs/design-system }` (FE-2 writes that folder). Also `Stack: <TanStack Start | Next.js> + <MUI | shadcn>` when the profile has no `Stack:` or role `stack:` key (an empty repo has no `package.json` for `frontend-standard` to detect from; with several frontend roles it goes in the role's `stack:` key instead). The contract's `Auth:` line, `plan-be`'s auth tasks, `ui-design` §1 and the `Project type` block of every brief read them later.
+- `AGENTS.md lines:` the exact lines the approval adds, each with its place, only those of the roles this plan scaffolds and only when missing:
+
+  | Line | Place | When |
+  |---|---|---|
+  | `Database: <mysql \| postgres>` | top level | backend |
+  | `Architecture: <clean \| package>` | top level | backend |
+  | `Auth: HS256 JWT \| session token \| OIDC (<issuer>)` | `conventions:` | backend |
+  | `Roles: <list>` | `conventions:` | backend |
+  | `Auth transport: <bearer \| bearer-refresh \| cookie-forward>` | `conventions:` | frontend on Start |
+  | `Frontend: <TanStack Start \| Next.js> + <MUI \| shadcn>; languages: <list>` | `conventions:` | frontend |
+  | `UI style: <style>; personality: <row>; brand: <#hex \| starter>; dark mode: <yes \| no>` (Q8) | `conventions:` | frontend |
+  | `Design: { system: docs/design-system }` | top level | frontend (FE-2 writes that folder) |
+  | `Stack: <TanStack Start \| Next.js> + <MUI \| shadcn>` | top level; with several frontend roles the role's `stack:` key | frontend without a `Stack:` line or `stack:` key (an empty repo has no `package.json` for `frontend-standard` to detect from) |
+
+  The contract's `Auth:` line, `plan-be`'s auth tasks, `ui-design` §1 and the `Project type` block of a brief with UI read them later.
 
 Tasks use the task block of `plan-be` (backend) and `plan-fe` (frontend), every field included, `inputs: 00-brief.md` for all. Read `references/tasks.md` and copy the blocks of the empty roles (BE-1 scaffold through `tools/scaffold-be.sh`, BE-2 auth; FE-1 scaffold, FE-2 core + theme + design-system README, FE-3 shared form and table, FE-4 login screen + shell + wiring; the frontend blocks come from the section of Q9: "Frontend role (TanStack Start)" or "Frontend role (Next.js)", never mixed), then fill every `<...>` with absolute skill paths from the lookup, the repo path, the framework, architecture and `backend-auth` references of Q1 and Q3, the theme skill of Q5 (each frontend block already names its framework skill). The blocks already carry `tests:`, `review:` (yes for BE-2 and FE-4: auth and login; also FE-2 on Start, which adds the CSRF and authentication middleware), `probe:` and a verifiable `done-when`; change a block only when an answer requires it and say so in the plan header.
 
@@ -54,4 +68,4 @@ Order: BE-1, BE-2, then FE-1 to FE-4 (FE-4 needs BE-2 for the real request). Not
 
 1. Run `/review-standards plan` on `plan-scaffold.md` (its checks apply; `Caps: scaffold` exempts the file and endpoint caps, `inputs: 00-brief.md` is allowed), fix every failed check once, show the plan path and the `AGENTS.md lines`, and stop. Write no code in that turn.
 2. After the user approves in a later message: add the `AGENTS.md lines` exactly as shown, then run each task's agent as `agent-workflow` section 3 says (one agent per task, `<plugin-root>` replaced in the brief), with the `code` review after each `review: yes` task and once over the whole plan at the end. Copy every `Open questions` item of the done files into `00-brief.md`, tagged `(from <agent>)`. Then stop; committing is the user's decision.
-3. Tell the user the next step is `/plan-contract` (or `/plan-be`, `/plan-fe`) for the first feature. Those plans now find `go.mod` and `package.json`, read `Auth:`, `Roles:` and `UI style:` from `conventions:` and the design system from `Design:`, and never add scaffold or auth-stub tasks; a feature task that adds a role gate still lists `backend-auth`.
+3. Tell the user the next step is `/plan-contract` (or `/plan-be`, `/plan-fe`) for the first feature. Those plans now find `go.mod` and `package.json`, read `Auth:`, `Roles:` and `UI style:` from `conventions:` and the design system from `Design:`, and never add scaffold or auth-stub tasks; a feature task that only mounts `RequireRoles` does not list `backend-auth`.

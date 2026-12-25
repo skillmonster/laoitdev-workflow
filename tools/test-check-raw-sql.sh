@@ -51,3 +51,7 @@ printf 'package r\n\nvar q = "SELECT 1 FROM t"\n' > a_test.go
 got=$(bash "$check" . 2>/dev/null | cut -d: -f1,2 | sort | tr '\n' ' ') || true
 [ "$got" = "new.go:15 new.go:22 new.go:22 new.go:25 new.go:26 new.go:3 new.go:4 new.go:6 old.go:3 " ] || fail "got: $got"
 [ "$(bash "$check" . old.go 2>/dev/null | wc -l | tr -d ' ')" = 2 ] || fail "file mode did not list every statement"
+n=$(mktemp -d); trap 'rm -rf "$d" "$n"' EXIT; mkdir -p "$n/internal" "$n/vendor/x" # a project without git: everything is new
+cp old.go "$n/internal/"; cp old.go "$n/vendor/x/"; cp a_test.go "$n/"
+[ "$(bash "$check" "$n" 2>/dev/null | cut -d: -f1,2 | tr '\n' ' ')" = "internal/old.go:3 internal/old.go:8 " ] || fail "without git"
+rm "$n/internal/old.go"; bash "$check" "$n" >/dev/null || fail "clean project without git"
