@@ -443,8 +443,10 @@ another service importing a shared module. MAJOR = something that worked will
 now fail without action. MINOR = new capability, nothing broken. PATCH =
 behaviour corrected toward what was already promised.
 
-Pre-1.0 keeps the same discipline at `0.x`; the script bumps minor for breaking
-changes until someone deliberately cuts `1.0.0`.
+Pre-1.0 keeps the same discipline at `0.x`: a feature bumps minor, a fix bumps
+patch. Only a breaking change differs: it bumps minor too, until someone
+deliberately cuts `1.0.0`. So at `0.x` a minor bump can be either; the release
+notes say which.
 
 ## One version per deployable unit
 

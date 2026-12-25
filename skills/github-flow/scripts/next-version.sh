@@ -101,21 +101,15 @@ if [[ "$BUMP" == "none" ]]; then
   exit 1
 fi
 
-# Pre-1.0: breaking bumps minor, feature bumps patch. Reaching 1.0.0 is a
+# Pre-1.0 a breaking change bumps minor, like a feature. Reaching 1.0.0 is a
 # deliberate act, never something this script does on its own.
-if [[ "$CUR_MAJOR" -eq 0 ]]; then
-  case "$BUMP" in
-    major) NEW_MAJOR=0; NEW_MINOR=$((CUR_MINOR + 1)); NEW_PATCH=0 ;;
-    minor) NEW_MAJOR=0; NEW_MINOR=$CUR_MINOR; NEW_PATCH=$((CUR_PATCH + 1)) ;;
-    patch) NEW_MAJOR=0; NEW_MINOR=$CUR_MINOR; NEW_PATCH=$((CUR_PATCH + 1)) ;;
-  esac
-else
-  case "$BUMP" in
-    major) NEW_MAJOR=$((CUR_MAJOR + 1)); NEW_MINOR=0; NEW_PATCH=0 ;;
-    minor) NEW_MAJOR=$CUR_MAJOR; NEW_MINOR=$((CUR_MINOR + 1)); NEW_PATCH=0 ;;
-    patch) NEW_MAJOR=$CUR_MAJOR; NEW_MINOR=$CUR_MINOR; NEW_PATCH=$((CUR_PATCH + 1)) ;;
-  esac
-fi
+STEP="$BUMP"
+if [[ "$CUR_MAJOR" -eq 0 && "$BUMP" == "major" ]]; then STEP="minor"; fi
+case "$STEP" in
+  major) NEW_MAJOR=$((CUR_MAJOR + 1)); NEW_MINOR=0; NEW_PATCH=0 ;;
+  minor) NEW_MAJOR=$CUR_MAJOR; NEW_MINOR=$((CUR_MINOR + 1)); NEW_PATCH=0 ;;
+  patch) NEW_MAJOR=$CUR_MAJOR; NEW_MINOR=$CUR_MINOR; NEW_PATCH=$((CUR_PATCH + 1)) ;;
+esac
 
 # The very first release is 0.1.0 by convention, whatever the commits say.
 if [[ -z "$LAST_TAG" ]]; then
@@ -140,7 +134,7 @@ if [[ $VERBOSE -eq 1 ]]; then
   echo "current:  ${LAST_TAG:-<none>}"
   echo "bump:     $BUMP"
   echo "next:     ${TAG_FMT}${NEXT}"
-  [[ "$CUR_MAJOR" -eq 0 ]] && echo "note:     pre-1.0 — breaking changes bump minor"
+  [[ "$CUR_MAJOR" -eq 0 ]] && echo "note:     pre-1.0 — breaking changes bump minor, never major"
   (( ${#BREAKING[@]} )) && { echo; echo "BREAKING:"; printf '  %s\n' "${BREAKING[@]}"; }
   (( ${#FEATURES[@]} )) && { echo; echo "Features:"; printf '  %s\n' "${FEATURES[@]}"; }
   (( ${#FIXES[@]} ))    && { echo; echo "Fixes:";    printf '  %s\n' "${FIXES[@]}"; }

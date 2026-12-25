@@ -42,6 +42,8 @@ grep -rnE 'New(Internal|Business)Error\(|Entity(NotFound|Exists)\(|apperr\.(Unau
 python3 tools/test-check-response.py || fail=1
 grep -rlE '(apperr|errors)\.(New(Internal|Business)Error|Entity(NotFound|Exists)|Unauthorized|Forbidden|TooManyRequests)\(' --include='*.md' skills | cut -d/ -f2 | sort -u | while read -r d; do
   grep -rqE 'Response: classic|Response router' --include='*.md' "skills/$d" || echo "FAIL  $d has classic samples and does not name the response standard"; done | grep . && fail=1
-# 12 every .md file a skill or agent names exists
+# 12 the version calculator gives the documented number
+bash tools/test-next-version.sh || fail=1
+# 13 every .md file a skill or agent names exists
 python3 tools/check-links.py || bad "dead link to a reference file"
 [ $fail = 0 ] && echo "OK: plugin checks passed ($(ls skills | wc -l | tr -d ' ') skills)"; exit $fail
