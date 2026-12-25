@@ -53,7 +53,7 @@ func (s *Service) Cancel(ctx context.Context, userID, id int, req CancelRequest)
 	switch {
 	case err == nil:
 		return b, nil
-	case errors.Is(err, pgx.ErrNoRows):
+	case step == "load" && errors.Is(err, pgx.ErrNoRows): // no row in a later step is a bug, not a 404
 		return nil, apperr.EntityNotFound("booking", id)
 	case errors.As(err, &typed):
 		return nil, typed // the request line logs it

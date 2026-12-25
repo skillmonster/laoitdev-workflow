@@ -2,7 +2,8 @@
 # Find raw SQL strings in Go code that should be built with Squirrel (backend-mysql, backend-postgres).
 # Usage: check-raw-sql.sh <go repo> [file.go ...]
 # Without files: only statements touched by uncommitted changes (git diff HEAD plus untracked files), so
-# old raw SQL is not reported. With files: every statement in them (for a project without git).
+# old raw SQL is not reported. A project without git has no old code to tell apart: every .go file is read.
+# With files: every statement in them.
 # Allowed: `// raw sql: <reason>` on the line of the string or up to 2 lines above; tests; migrations.
 # Exit 0 clean, 1 raw SQL found, 2 usage.
 # shortcut: finds upper-case SQL only; add lower case when a project writes it.
@@ -53,7 +54,10 @@ out=$(
   if [ $# -gt 0 ]; then
     for f in "$@"; do skip "$f" || scan "$f" all || true; done
   else
-    git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repo: pass the changed files" >&2; exit 2; }
+    if ! git rev-parse --git-dir >/dev/null 2>&1; then
+      find . -name .git -prune -o -name '*.go' -print | sed 's#^\./##' | sort | while IFS= read -r f; do skip "$f" || scan "$f" all || true; done
+      exit 0 # leaves the subshell only
+    fi
     git -c core.quotepath=off diff --relative --name-only --diff-filter=d HEAD -- | while IFS= read -r f; do
       skip "$f" && continue
       nums=$(git diff --relative -U0 HEAD -- "$f" | awk '/^@@/ { split($3, p, ","); s = substr(p[1], 2); c = (p[2] == "" ? 1 : p[2]); for (i = 0; i < c; i++) printf "%d ", s + i }')

@@ -148,6 +148,7 @@ New: `backend-standard` routes by framework (`fiber-v2`, `fiber-v3`, `echo-v5`, 
 | pgx spans in Tempo | **not run** (unit test of the tracer only) |
 | `backend-auth` in the `package` layout: the renames of its `references/arch-package.md`, session model, applied by `tools/test-starters.sh` on every framework and both databases | run: pass; the JWT and OIDC models in `package` **not run** |
 | Dry run 2026-12-25: fresh Sonnet agents followed the skill files (read by path, not through the installed plugin) of `project-scaffold`, `plan-be` and `backend` on an empty Echo v5 + `package` + PostgreSQL project: session login and 7 endpoints of an asset loan feature | run: builds, 45 integration checks pass, one winner when many borrow at once; 72 notes, the 11 most important fixed afterwards |
-| The same dry run repeated with the fixed skills; an agent on Fiber, `clean` or MySQL; `/review-standards code` on such a project | **not run** |
+| The same dry run repeated with v0.11.0 | run: pass; 48 notes instead of 72, 12 misleading instead of 31, none of the fixed bugs back; the 8 main ones left were fixed after it, **not run** again |
+| An agent on Fiber, `clean` or MySQL; `/review-standards code` on such a project | **not run** |
 | "Check, then write" of `squirrel-recipes.md` | run on PostgreSQL 17 in the dry run (borrow against delete); **not run** on MySQL |
 | The `go-samples` job in GitHub Actions | **not run** |
