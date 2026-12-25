@@ -188,7 +188,7 @@ export async function GET(request: Request) {
 
 ```ts
 // features/your-feature/services/your-feature.client-service.ts
-import { browserKy } from '@/core/api/browser-ky'   // prefixUrl: '/api/'
+import { browserKy } from '@/core/api/browser-ky'   // prefix: '/api/'
 
 export const yourFeatureClientService = {
   getAll: (params: YourFeatureFilterParams, signal?: AbortSignal) =>
@@ -196,7 +196,7 @@ export const yourFeatureClientService = {
 }
 ```
 
-> This project uses **`ky`**, not Axios, for `ky`'s `fetch`-based transport — see `nextjs-server-actions` → `references/action-client.md` for the full rationale and the Axios→ky option-name differences (`searchParams` not `params`, `json` not `data`, explicit `.json<T>()`). `browserKy` is a second `ky.create({ prefixUrl: '/api/' })` instance for the browser — it must not be the same instance as `serverKy`, which points at the Go API directly and is `server-only`.
+> This project uses **`ky`**, not Axios, for `ky`'s `fetch`-based transport — see `nextjs-server-actions` → `references/action-client.md` for the full rationale and the Axios→ky option-name differences (`searchParams` not `params`, `json` not `data`, explicit `.json<T>()`). `browserKy` is a second `ky.create({ prefix: '/api/' })` instance (`prefixUrl` on ky 1) for the browser — it must not be the same instance as `serverKy`, which points at the Go API directly and is `server-only`.
 
 The `useYourFeatures` hook then uses `yourFeatureClientService`, while the page prefetches with `yourFeatureService`. Same key, same response shape, two transports.
 

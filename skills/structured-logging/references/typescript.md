@@ -206,24 +206,23 @@ import ky from 'ky'
 import { headers } from 'next/headers'
 import { logger } from '@/lib/logger'
 
-const startedAt = new WeakMap<Request, number>()
-
 export const serverKy = ky.create({
-  prefixUrl: process.env.API_URL,
+  prefix: process.env.API_BASE_URL,
   hooks: {
     beforeRequest: [
-      async (request) => {
+      async ({ request, options }) => {
         const h = await headers()
         const requestId = h.get('x-request-id') ?? undefined
         if (requestId) request.headers.set('x-request-id', requestId)
-        startedAt.set(request, Date.now())
+        // Not a WeakMap keyed by request: ky hands afterResponse a clone, so the lookup misses.
+        options.context.startedAt = Date.now()
       },
     ],
     afterResponse: [
-      async (request, _options, response) => {
+      async ({ request, options, response }) => {
         const h = await headers()
         const log = logger.child({ request_id: h.get('x-request-id') ?? undefined })
-        const duration_ms = Date.now() - (startedAt.get(request) ?? Date.now())
+        const duration_ms = Date.now() - Number(options.context.startedAt) // after a retry: since the first attempt
         const fields = {
           event: 'api.call',
           method: request.method,
@@ -241,6 +240,8 @@ export const serverKy = ky.create({
   },
 })
 ```
+
+> **ky 2** (checked on 2.3.0). A project still on ky 1 writes `prefixUrl` for `prefix`, and its hooks take positional arguments: `(request, options)` in `beforeRequest`, `(request, options, response)` in `afterResponse`.
 
 `ky`'s `.extend()` (used for `withAuth(token)` — see `nextjs-server-actions` →
 `references/action-client.md`) merges `hooks` rather than replacing them, so
