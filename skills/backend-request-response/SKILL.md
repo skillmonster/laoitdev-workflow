@@ -189,15 +189,15 @@ Name responses `{Entity}Response`, and **name the payload key after the entity**
 `"vehicle"` — never a generic `"data"` or `"items"`. A named key is self-documenting and consistent
 across the API; `"data"` tells the client nothing.
 
-Use the shared helpers so the envelope stays uniform across every endpoint. `msg` is a sentence on `Response: classic` and a
-registered code on `coded` (`backend-standard`, "Response router"); the entity keys and `pagination` are the same on both:
+Use the shared helpers so the envelope stays uniform across every endpoint. A success carries the data only, with no
+`code`, `message` or `detail`, on both response standards (`backend-standard`, "Response router"):
 
 | Helper | Use for |
 |---|---|
-| `utils.FlatSuccessObject(c, msg, "user", user)` | a single object |
-| `utils.FlatSuccess(c, msg, ...)` | a payload with metadata (e.g. a list + pagination) |
-| `utils.FlatSuccessArray(c, msg, "users", users)` | a bare array (`coded`: `FlatSuccessObject`) |
-| `utils.FlatSuccessMessage(c, msg)` | no entity: a delete, a logout |
+| `utils.FlatSuccessObject(c, "user", user)` | a single object or a bare list |
+| `utils.FlatSuccessCreated(c, "user", user)` | the same, `201` |
+| `utils.FlatSuccess(c, "users", users, meta)` | a list with pagination |
+| `utils.FlatSuccessNoContent(c)` | no entity: a delete, a logout (`204`) |
 
 Singular key for one (`"user"`), plural for a collection (`"users"`).
 

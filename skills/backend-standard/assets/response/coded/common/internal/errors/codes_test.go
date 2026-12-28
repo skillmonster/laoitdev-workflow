@@ -11,6 +11,7 @@ func TestRegisterRefuses(t *testing.T) {
 		"letters":          {"4O19901", "LETTER_O", "x"},
 		"no such status":   {"4999901", "NO_SUCH_STATUS", "x"},
 		"a redirect":       {"3029900", "REDIRECT", "x"},
+		"a success":        {"2009900", "SUCCESS", "x"},
 		"a sentence":       {"4009901", "not a name", "x"},
 		"no detail":        {"4009901", "NO_DETAIL", ""},
 		"empty everything": {},

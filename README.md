@@ -78,7 +78,7 @@ Work in the project you are building (the workspace), not in this repository.
 
 **1b. Only when a repo is empty (no `go.mod` or `package.json`), run `/project-scaffold`.** It asks the project-level questions (backend framework (Fiber or Echo), architecture and response standard, database, auth model, roles, frontend framework (TanStack Start or Next.js), UI library, languages), writes them into `AGENTS.md`, and plans the base tasks (Go API with login, TanStack Start or Next.js app with login screen and shell) in `plan-scaffold.md`. Approve the plan in a new message, as for any plan. Never use it on a repo that already has code.
 
-**1c. How the API answers (`Response:` in `AGENTS.md`).** One line decides the shape of every success and error, and the agents, plans and reviews follow it:
+**1c. How the API answers (`Response:` in `AGENTS.md`).** A success is the data only (a delete is `204`); one line decides the shape of every error, and the agents, plans and reviews follow it:
 
 | `Response:` | For | An error |
 |---|---|---|

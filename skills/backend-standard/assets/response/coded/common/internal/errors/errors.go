@@ -1,5 +1,5 @@
 // Package errors is the coded response standard (AGENTS.md "Response: coded"). It holds the project's
-// typed errors (backend-error-validation) and, in codes.go, the registry of every answer. A service
+// typed errors (backend-error-validation) and, in codes.go, the registry of every error. A service
 // logs the raw error itself and returns one of these; never %w-wrap a repository error into one.
 // No web framework import: the same file serves every framework.
 package errors

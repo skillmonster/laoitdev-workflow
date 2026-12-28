@@ -53,7 +53,7 @@ routes — no business logic. Everything else lives under `internal/`, grouped b
       recover.go             panic recovery
       auth.go                auth middleware (stub in assets — replace)
     utils/
-      response.go            FlatSuccessObject / FlatSuccess / FlatSuccessMessage (success envelope only)
+      response.go            FlatSuccessObject / FlatSuccessCreated / FlatSuccess / FlatSuccessNoContent (success only)
       errors.go              ErrorHandler (the one error body, set in main) + HandleError
       validate.go            NewValidator / ValidateRequest (typed 422 with errors[])
       pagination.go          ParsePagination / NewPageMeta

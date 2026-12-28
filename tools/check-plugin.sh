@@ -38,7 +38,7 @@ find skills/*/references skills/*/assets \( -path '*http-fiber*' -o -path '*fibe
 # 10 the framework checker still finds what it must
 bash tools/test-check-framework.sh || fail=1
 # 11 the starter files of both response standards hold nothing of either; the checker still finds what it must
-grep -rnE 'New(Internal|Business)Error\(|Entity(NotFound|Exists)\(|apperr\.(Unauthorized|Forbidden|TooManyRequests|New\(|Code[A-Z])|FlatSuccess|"(message|code)"[[:space:]]*:' --include='*.go' --exclude-dir=response skills/backend-standard/assets skills/observability/assets && bad "a shared starter file uses one response standard"
+grep -rnE 'New(Internal|Business)Error\(|Entity(NotFound|Exists)\(|apperr\.(Unauthorized|Forbidden|TooManyRequests|New\(|Code[A-Z])|"(message|code)"[[:space:]]*:' --include='*.go' --exclude-dir=response skills/backend-standard/assets skills/observability/assets && bad "a shared starter file uses one response standard"
 python3 tools/test-check-response.py || fail=1
 grep -rlE '(apperr|errors)\.(New(Internal|Business)Error|Entity(NotFound|Exists)|Unauthorized|Forbidden|TooManyRequests)\(' --include='*.md' skills | cut -d/ -f2 | sort -u | while read -r d; do
   grep -rqE 'Response: classic|Response router' --include='*.md' "skills/$d" || echo "FAIL  $d has classic samples and does not name the response standard"; done | grep . && fail=1

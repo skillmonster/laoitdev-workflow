@@ -59,7 +59,7 @@ status: draft
   ```json
   { }
   ```
-- Success response (<status>):
+- Success response (<status>; the data only, no `code`/`message`/`detail`; `204` has no body. A project whose helpers still send them: write what they send):
   ```json
   { }
   ```
@@ -70,8 +70,8 @@ status: draft
 - Pagination/filters: <fields and defaults, or "none">
 
 ## New codes
-<`coded` only, else delete this section: every code that is not in the registry yet, success included>
-| Code | Message | Detail | Kind (success, validation, standard, business) |
+<`coded` only, else delete this section: every error code that is not in the registry yet, and every success code where the project's helpers still send one>
+| Code | Message | Detail | Kind (validation, standard, business; success only on such a project) |
 |---|---|---|---|
 
 ## Shared types

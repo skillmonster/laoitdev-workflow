@@ -41,7 +41,7 @@ error — so the kind of failure determines the status code deterministically:
 The constructors are in the reference of the standard. Each error carries a **plain-language**
 sentence safe to show a user (`message` on `classic`, `detail` on `coded`).
 
-Status codes that trip people up: **201** for create, **200** for get/update, **200 or 204** for
+Status codes that trip people up: **201** for create, **200** for get/update, **204** for
 delete, **422** (not 400) for field validation.
 
 ## The security boundary: never leak DB internals
@@ -139,7 +139,7 @@ user, err := h.service.Create(ctx, &req)
 if err != nil {
     return utils.HandleError(c, err) // hands the typed error to ErrorHandler
 }
-return utils.FlatSuccessCreated(c, "user created", "user", user) // 201
+return utils.FlatSuccessCreated(c, "user", user) // 201
 ```
 
 `utils.HandleError` writes nothing: it returns the error so the chain hands it to the app's one

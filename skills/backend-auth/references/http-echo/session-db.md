@@ -99,7 +99,7 @@ func (h *AuthHandler) Login(c *echo.Context) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessObject(c, "login successful", "session", res)
+	return utils.FlatSuccessObject(c, "session", res)
 }
 
 // Logout ends the session of the token that passed Auth.
@@ -108,7 +108,7 @@ func (h *AuthHandler) Logout(c *echo.Context) error {
 	if err := h.service.Logout(c.Request().Context(), token); err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessMessage(c, "logged out")
+	return utils.FlatSuccessNoContent(c)
 }
 
 func (h *AuthHandler) Profile(c *echo.Context) error {
@@ -120,6 +120,6 @@ func (h *AuthHandler) Profile(c *echo.Context) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessObject(c, "profile loaded", "user", user)
+	return utils.FlatSuccessObject(c, "user", user)
 }
 ```

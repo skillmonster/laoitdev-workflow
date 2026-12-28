@@ -1,11 +1,11 @@
 # Response: coded
 
-The answer of an API whose `AGENTS.md` says `Response: coded`, or that has `internal/errors/codes.go`. Do not read `response-classic.md`. Every answer carries a 7-digit `code`, a fixed `message` and a sentence, `detail`. What holds for both standards (which error is which status, never leak a database text, validate every input) is in `backend-error-validation`.
+The answer of an API whose `AGENTS.md` says `Response: coded`, or that has `internal/errors/codes.go`. Do not read `response-classic.md`. Every error carries a 7-digit `code`, a fixed `message` and a sentence, `detail`. A success carries none of the three, only the data. What holds for both standards (which error is which status, never leak a database text, validate every input) is in `backend-error-validation`.
 
 ## Bodies
 
 ```json
-{ "code": "2010100", "message": "USER_CREATED", "detail": "The user was created.", "user": { "id": 12 } }
+{ "user": { "id": 12 } }
 ```
 
 ```json
@@ -19,27 +19,18 @@ The answer of an API whose `AGENTS.md` says `Response: coded`, or that has `inte
 }
 ```
 
-A list has its own key (`users`) and `pagination`. A delete or a logout has no entity. `code` is a string.
+A list has its own key (`users`) and `pagination`. A create is `201`, a delete or a logout is `204` with no body. `code` is a string.
 
 ## Reading a code
 
 `409` `01` `01` = HTTP status, module, case. In this order:
 
-1. Starts with `2`: success.
+1. Codes exist only for errors (`4xx`, `5xx`).
 2. Starts with `422`: validation. `errors[]` names the fields. One code per module, never one per field.
 3. Ends in `00`: standard. The HTTP status says it all (`4040100 USER_NOT_FOUND`).
 4. Ends in `01` to `99`: business. A rule of the project said no.
 
 **Validation or business?** When the request alone shows that it is wrong, it is validation (a quantity of 0, an end before its start: a tag such as `gtfield`). When the database or a state must be asked, it is business (not enough stock, the e-mail is taken).
-
-| Success | Meaning | Name |
-|---|---|---|
-| `200xx00` | one item | `USER_RETRIEVED` |
-| `200xx01` | a list | `USER_LIST_RETRIEVED` |
-| `200xx02` | updated | `USER_UPDATED` |
-| `200xx03` | deleted | `USER_DELETED` |
-| `200xx04` and up | an action of the module | `BOOKING_CANCELLED` |
-| `201xx00` | created | `USER_CREATED` |
 
 ## The registry
 
@@ -54,12 +45,6 @@ package errors
 
 // Module 01: user
 var (
-	UserRetrieved     = register("2000100", "USER_RETRIEVED", "The user was loaded.")
-	UserListRetrieved = register("2000101", "USER_LIST_RETRIEVED", "The users were loaded.")
-	UserUpdated       = register("2000102", "USER_UPDATED", "The user was updated.")
-	UserDeleted       = register("2000103", "USER_DELETED", "The user was deleted.")
-	UserCreated       = register("2010100", "USER_CREATED", "The user was created.")
-
 	UserNotFound              = register("4040100", "USER_NOT_FOUND", "The user does not exist.")
 	UserEmailAlreadyExists    = register("4090101", "USER_EMAIL_ALREADY_EXISTS", "This e-mail is already in use.")
 	UserUsernameAlreadyExists = register("4090102", "USER_USERNAME_ALREADY_EXISTS", "This username is already in use.")
@@ -84,9 +69,11 @@ A published code never changes its meaning, and a removed one is never reused. `
 | The sentence needs values | `apperr.New(apperr.SaleInsufficientStock).WithDetail("Only %d left, but %d requested.", stock, quantity)` |
 | Not signed in; anything unexpected | `apperr.Unauthenticated()`; `apperr.Internal()` |
 | A 422 of the module | `utils.ValidateAs(h.validate, &req, apperr.UserValidationFailed)`; `utils.ValidateRequest` and `utils.PathID` give the common `4220000` |
-| Success | `utils.FlatSuccessObject(c, apperr.UserCreated, "user", user)`, `utils.FlatSuccess` (list with pagination), `utils.FlatSuccessMessage` (no entity). The code sets the HTTP status |
+| Success | `utils.FlatSuccessObject(c, "user", user)`, `utils.FlatSuccessCreated` (201), `utils.FlatSuccess` (list with pagination), `utils.FlatSuccessNoContent(c)` (204). The same as `classic` |
 
 `detail` holds only what this caller may see: never `err.Error()`, SQL, a stack trace or another user's data. A 5xx keeps its own sentence whatever `WithDetail` is given. A failed login has one fixed sentence, which does not tell which part was wrong. A client may show `detail`, and never compares it.
+
+A project whose success helpers still take a `Code` keeps them, keeps its success codes and registers new ones the same way (`200xxNN`, `201xxNN`): dropping them breaks its clients, so it is a decision of its own, not part of a feature. Do not replace its `response.go`; adapt the calls of a sample to its helpers.
 
 ## From a classic sample to coded
 
@@ -109,20 +96,9 @@ The samples of the sibling skills are written in `classic`. Copy one, replace ev
 | `apperr.EntityNotFound("booking", id)` | `apperr.New(apperr.BookingNotFound)` |
 | `apperr.NewBusinessError("booking is already cancelled")` | `apperr.New(apperr.BookingAlreadyCancelled)` |
 | `apperr.NewBusinessError("the event has already started")` | `apperr.New(apperr.BookingEventStarted)` |
-| `utils.FlatSuccessCreated(` | `utils.FlatSuccessObject(` |
-| `(c, "User created successfully"` | `(c, apperr.UserCreated` |
-| `(c, "User retrieved successfully"` | `(c, apperr.UserRetrieved` |
-| `(c, "Users retrieved successfully"` | `(c, apperr.UserListRetrieved` |
-| `(c, "User updated successfully"` | `(c, apperr.UserUpdated` |
-| `(c, "User deleted successfully"` | `(c, apperr.UserDeleted` |
-| `(c, "login successful"` | `(c, apperr.LoggedIn` |
-| `(c, "logged out"` | `(c, apperr.LoggedOut` |
-| `(c, "profile loaded"` | `(c, apperr.ProfileRetrieved` |
-| `(c, "booking cancelled"` | `(c, apperr.BookingCancelled` |
-| `(c, "File uploaded successfully"` | `(c, apperr.FileUploaded` |
 | `"invalid username or password"` (in a test) | `"INVALID_CREDENTIALS"` |
 
-By hand, because it depends on the module: `utils.ValidateRequest(h.validate, &req)` becomes `utils.ValidateAs(h.validate, &req, apperr.UserValidationFailed)`; and every other text of a file-upload sample gets a code of the module that owns the file. The booking and file codes of the samples:
+By hand, because it depends on the module: `utils.ValidateRequest(h.validate, &req)` becomes `utils.ValidateAs(h.validate, &req, apperr.UserValidationFailed)`; and every other text of a file-upload sample gets a code of the module that owns the file. The booking codes of the samples:
 
 ```go
 // internal/errors/codes_booking.go
@@ -130,20 +106,9 @@ package errors
 
 // Module 02: booking
 var (
-	BookingCancelled        = register("2000204", "BOOKING_CANCELLED", "The booking was cancelled.")
 	BookingAlreadyCancelled = register("4000201", "BOOKING_ALREADY_CANCELLED", "The booking is already cancelled.")
 	BookingEventStarted     = register("4000202", "BOOKING_EVENT_STARTED", "The event has already started.")
 	BookingNotFound         = register("4040200", "BOOKING_NOT_FOUND", "The booking does not exist.")
-)
-```
-
-```go
-// internal/errors/codes_file.go
-package errors
-
-// Module 03: file
-var (
-	FileUploaded = register("2000304", "FILE_UPLOADED", "The file was uploaded.")
 )
 ```
 

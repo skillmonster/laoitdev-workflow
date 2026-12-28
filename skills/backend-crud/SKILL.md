@@ -43,7 +43,7 @@ Copy-adaptable code is in `references/` (generic `user`/`product` entities).
 | Get by id | `GET /api/v1/{resource}/{id}` | **200** | single object |
 | List | `GET /api/v1/{resource}?page=1&page_size=20` | **200** | array + pagination meta |
 | Update | `PUT /api/v1/{resource}/{id}` | **200** | single object |
-| Delete | `DELETE /api/v1/{resource}/{id}` | **200** or **204** | none / confirmation |
+| Delete | `DELETE /api/v1/{resource}/{id}` | **204** | none |
 
 Build a resource bottom-up (model → repository → service → handler → route), per the module
 checklist in backend-standard.
@@ -99,7 +99,7 @@ totals disagree with rows. See backend-mysql / backend-postgres.
 
 Exists-first gives a real 404 instead of a silent no-op when the id is wrong.
 
-## Delete (DELETE → 200/204)
+## Delete (DELETE → 204)
 
 1. **Decide soft vs hard** (below).
 2. **Repository** — `Delete(ctx, id) error`: soft = `UPDATE ... SET deleted_at = now()` on a row not deleted yet;
@@ -107,7 +107,7 @@ Exists-first gives a real 404 instead of a silent no-op when the id is wrong.
 3. **Service** — delete; 0 rows is the 404. When dependents must block it (**400**), lock, check and delete in one
    transaction, and let the code that creates a dependent take the same lock: "Check, then write" in
    `references/squirrel-recipes.md` of backend-standard. A check before the transaction lets a new dependent slip in.
-4. **Handler** — parse id → call service → **200** (with confirmation) or **204**.
+4. **Handler** — parse id → call service → **204**, no body.
 
 ### Soft vs hard delete
 
@@ -152,7 +152,7 @@ Do this in one query with JOINs — never a per-row follow-up query (N+1). Full 
 **List** — COUNT & SELECT share filters/JOINs · empty = `[]` not error · pagination defaults/max
 **Update** — exists first (404) · duplicate check only if unique field changed · fetch updated · 200
 **Delete** — soft vs hard decided · 0 rows = 404 · cascade check (400) under the row lock · filter deleted in
-lists if soft · 200/204
+lists if soft · 204
 
 ## Testing
 
@@ -160,7 +160,7 @@ lists if soft · 200/204
 - **Get** — found → 200, missing → 404, bad id → 422
 - **List** — pagination, filters, empty → `[]`, bad params → 422
 - **Update** — valid → 200, missing → 404, duplicate → 409
-- **Delete** — valid → 200/204, missing → 404, has dependents → 400
+- **Delete** — valid → 204, missing → 404, has dependents → 400
 
 ## Examples
 

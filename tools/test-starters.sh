@@ -163,7 +163,7 @@ def coded(s):
     if 'apperr.' in s and '/internal/errors"' not in s: s = re.sub(r'(?m)^(\t"app/\w+/internal/)', r'\tapperr "app/CODED/internal/errors"\n\1', s, count=1)
     return s
 # what the tests expect of an answer, where it differs
-EXPECT = [('"code":"BAD_REQUEST"', '"code":"4000000"'), ('"code":"NOT_FOUND"', '"code":"4040100"'), ('200, `deleted`', '200, `USER_DELETED`')]
+EXPECT = [('"code":"BAD_REQUEST"', '"code":"4000000"'), ('"code":"NOT_FOUND"', '"code":"4040100"')]
 def starter(rel, code):
     p = f'{out}-starter/{rel}'
     return os.path.exists(p) and open(p).read() == code

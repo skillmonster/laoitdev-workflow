@@ -88,7 +88,7 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessObject(c, "login successful", "session", res)
+	return utils.FlatSuccessObject(c, "session", res)
 }
 
 func (h *AuthHandler) Profile(c fiber.Ctx) error {
@@ -100,6 +100,6 @@ func (h *AuthHandler) Profile(c fiber.Ctx) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessObject(c, "profile loaded", "user", user)
+	return utils.FlatSuccessObject(c, "user", user)
 }
 ```

@@ -60,7 +60,7 @@ for line in ('return c.JSON(fiber.Map{"message": "deleted"})', '\t\t"code": "CON
              'return echo.ErrForbidden', 'return fiber.ErrNotFound', 'return c.SendStatus(404)', 'return c.NoContent(http.StatusNotFound)',
              'return c.SendStatus(fiber.StatusUnauthorized)'):
     expect(f'by hand: {line}', 1, 'a.go:2', {**CODED, **handler(line)})
-for line in ('return utils.FlatSuccessMessage(c, apperr.UserDeleted)', 'return c.NoContent(204)', 'return c.SendStatus(fiber.StatusNoContent)',
+for line in ('return utils.FlatSuccessNoContent(c)', 'return c.NoContent(204)', 'return c.SendStatus(fiber.StatusNoContent)',
              'return c.SendStatus(fiber.StatusNotModified)', '// never fiber.NewError(409, "x")', 'zap.String("message", text)', 'Code string `json:"code"`',
              'body := map[string]any{"message": text} // response: payload of the SMS service'):
     expect(f'not by hand: {line}', 0, 'OK', {**CODED, **handler(line)})

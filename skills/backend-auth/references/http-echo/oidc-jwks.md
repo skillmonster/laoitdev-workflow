@@ -112,6 +112,6 @@ func (h *AuthHandler) Profile(c *echo.Context) error {
 		utils.Logger(ctx).Error("failed to load profile", zap.String("event", "auth.profile"), zap.Int("user_id", userID), utils.ErrField(err))
 		return apperr.NewInternalError("failed to load profile")
 	}
-	return utils.FlatSuccessObject(c, "profile loaded", "user", user)
+	return utils.FlatSuccessObject(c, "user", user)
 }
 ```
