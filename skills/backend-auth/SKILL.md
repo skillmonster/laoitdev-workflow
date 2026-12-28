@@ -49,13 +49,13 @@ The row goes into the plan's `Resolved stack` and into the contract's `Auth:` li
 
 The frontend reference (`react-standard/references/core-infrastructure.md`) already calls these paths and redirects to `/login` on a 401 elsewhere.
 
-| Method and path | Who | 200 body | Errors |
+| Method and path | Who | Success | Errors |
 |---|---|---|---|
-| `POST /api/v1/auth/login` (JWT, session) | public, rate-limited | `{"message": "login successful", "session": {"token", "token_type": "Bearer", "expires_at", "user": {"id", "username", "full_name", "role"}}}` | 400 malformed JSON, 422 validation, 401 `invalid username or password`, 429 |
-| `GET /api/v1/auth/profile` | any signed-in user | `{"message": "profile loaded", "user": {...}}` | 401 |
-| `POST /api/v1/auth/logout` (session only) | any signed-in user | `{"message": "logged out"}` | 401 |
+| `POST /api/v1/auth/login` (JWT, session) | public, rate-limited | `200 {"session": {"token", "token_type": "Bearer", "expires_at", "user": {"id", "username", "full_name", "role"}}}` | 400 malformed JSON, 422 validation, 401 `invalid username or password`, 429 |
+| `GET /api/v1/auth/profile` | any signed-in user | `200 {"user": {...}}` | 401 |
+| `POST /api/v1/auth/logout` (session only) | any signed-in user | `204`, no body | 401 |
 
-The bodies are `Response: classic`. On `coded` (`backend-standard`, "Response router") every answer also has its code: `2000004 LOGGED_IN`, `2000000 PROFILE_RETRIEVED`, `2000005 LOGGED_OUT`, `4010001 INVALID_CREDENTIALS` for a wrong name or password, `4030001 NO_ACCOUNT`, `4290001 TOO_MANY_LOGINS`. They are in the starter's `codes.go`; copy the listings through the table of `response-coded.md`.
+The success bodies are the same on both response standards. On `coded` (`backend-standard`, "Response router") the errors have their own codes: `4010001 INVALID_CREDENTIALS` for a wrong name or password, `4030001 NO_ACCOUNT`, `4290001 TOO_MANY_LOGINS`. They are in the starter's `codes.go`; copy the listings through the table of `response-coded.md`.
 
 With JWT there is no logout endpoint: the client drops the token and the contract says so under the `Auth:` line. With OIDC there is no login endpoint: the SPA signs in at the IdP and sends its token. JSON naming follows `conventions:`; the samples use snake_case.
 

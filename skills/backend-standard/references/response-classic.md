@@ -6,13 +6,13 @@ The answer of an API whose `AGENTS.md` says `Response: classic`, or says nothing
 
 | Answer | Body |
 |---|---|
-| One entity | `{ "message": "User created successfully", "user": { ... } }` |
-| A list | `{ "message": "...", "users": [ ... ], "pagination": { "total", "page", "pageSize", "totalPages" } }` |
-| No entity (delete, logout) | `{ "message": "User deleted successfully" }` |
+| One entity (`200`; create `201`) | `{ "user": { ... } }` |
+| A list | `{ "users": [ ... ], "pagination": { "total", "page", "pageSize", "totalPages" } }` |
+| No entity (delete, logout) | `204`, no body |
 | An error | `{ "message": "user with this email already exists", "code": "CONFLICT" }` |
 | A 422 | the same with `"errors": [ { "field": "email", "tag": "email", "message": "email must be a valid email address" } ]` |
 
-`message` is a plain sentence that a user may read. `code` says the kind of error, not which rule failed.
+A success has no `message` and no `code`. An error's `message` is a plain sentence that a user may read; its `code` says the kind of error, not which rule failed.
 
 ## Codes and constructors (`internal/errors/errors.go`)
 
@@ -27,7 +27,7 @@ The answer of an API whose `AGENTS.md` says `Response: classic`, or says nothing
 | `TooManyRequests("...")` | 429 | `TOO_MANY_REQUESTS` |
 | `NewInternalError("failed to create user")`, `Internal()` | 500 | `INTERNAL_ERROR` |
 
-Success: `utils.FlatSuccessCreated` (201), `FlatSuccessObject`, `FlatSuccess` (list with pagination), `FlatSuccessArray` (bare list), `FlatSuccessMessage` (no entity). They take the sentence as text. A project older than these helpers may lack `FlatSuccessMessage`, `Internal` or `Unauthenticated`: copy them from `assets/response/classic/`.
+Success: `utils.FlatSuccessObject`, `FlatSuccessCreated` (201), `FlatSuccess` (list with pagination), `FlatSuccessNoContent` (204); a bare list is `FlatSuccessObject`. A project whose helpers still take a message keeps them: dropping it breaks its clients, so it is a decision of its own, not part of a feature. A project may lack `Internal` or `Unauthenticated`: copy them from `assets/response/classic/`.
 
 ## Never
 

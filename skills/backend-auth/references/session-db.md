@@ -506,7 +506,7 @@ func TestAuthFlow(t *testing.T) {
 	if st, _ := do(t, app, "GET", "/api/v1/admin/ping", admin, ""); st != 200 {
 		t.Fatalf("admin: %d", st)
 	}
-	if st, _ := do(t, app, "POST", "/api/v1/auth/logout", admin, ""); st != 200 {
+	if st, _ := do(t, app, "POST", "/api/v1/auth/logout", admin, ""); st != 204 {
 		t.Fatalf("logout: %d", st)
 	}
 	if st, _ := do(t, app, "GET", "/api/v1/admin/ping", admin, ""); st != 401 {

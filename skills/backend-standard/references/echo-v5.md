@@ -129,6 +129,6 @@ func (s *Server) cancelBooking(c *echo.Context) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessObject(c, "booking cancelled", "booking", b)
+	return utils.FlatSuccessObject(c, "booking", b)
 }
 ```

@@ -79,7 +79,7 @@ func (h *UploadHandler) UploadTemporaryFile(c *echo.Context) error {
 		zap.String("filename", metadata.FileName),
 		zap.String("s3_key", metadata.S3Key))
 
-	return utils.FlatSuccessObject(c, "File uploaded successfully", "data", metadata)
+	return utils.FlatSuccessObject(c, "data", metadata)
 }
 
 // Register mounts the route on the protected group.

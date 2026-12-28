@@ -48,7 +48,7 @@ func (h *UserHandler) CreateUser(c fiber.Ctx) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessCreated(c, "User created successfully", "user", user) // the entity's own name as key
+	return utils.FlatSuccessCreated(c, "user", user) // the entity's own name as key
 }
 
 func (h *UserHandler) GetUser(c fiber.Ctx) error {
@@ -60,7 +60,7 @@ func (h *UserHandler) GetUser(c fiber.Ctx) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessObject(c, "User retrieved successfully", "user", user)
+	return utils.FlatSuccessObject(c, "user", user)
 }
 
 func (h *UserHandler) ListUsers(c fiber.Ctx) error {
@@ -80,7 +80,7 @@ func (h *UserHandler) ListUsers(c fiber.Ctx) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccess(c, "Users retrieved successfully", "users", users, utils.NewPageMeta(total, page, pageSize))
+	return utils.FlatSuccess(c, "users", users, utils.NewPageMeta(total, page, pageSize))
 }
 
 func (h *UserHandler) UpdateUser(c fiber.Ctx) error {
@@ -99,7 +99,7 @@ func (h *UserHandler) UpdateUser(c fiber.Ctx) error {
 	if err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessObject(c, "User updated successfully", "user", user)
+	return utils.FlatSuccessObject(c, "user", user)
 }
 
 func (h *UserHandler) DeleteUser(c fiber.Ctx) error {
@@ -110,7 +110,7 @@ func (h *UserHandler) DeleteUser(c fiber.Ctx) error {
 	if err := h.service.Delete(c.Context(), id); err != nil {
 		return utils.HandleError(c, err)
 	}
-	return utils.FlatSuccessMessage(c, "User deleted successfully") // no data field
+	return utils.FlatSuccessNoContent(c)
 }
 ```
 

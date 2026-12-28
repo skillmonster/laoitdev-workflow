@@ -58,7 +58,7 @@ func TestUserAndUploadHandlers(t *testing.T) {
 		{"page size only through ParsePagination", "GET", "/users?PageSize=9999&page_size=5", "", "", 200, `"id":1005`},
 		{"list bad page", "GET", "/users?page=abc", "", "", 422, `"field":"page"`},
 		{"the URL id wins over the body id", "PUT", "/users/7", `{"id":99,"full_name":"Jane"}`, js, 200, `"id":7`},
-		{"delete", "DELETE", "/users/7", "", "", 200, `deleted`},
+		{"delete", "DELETE", "/users/7", "", "", 204, ``},
 		{"upload", "POST", "/upload/temp", full, fullType, 200, `"file_name":"a.pdf"`},
 		{"upload without its fields", "POST", "/upload/temp", empty, emptyType, 422, `"field":"document_type"`},
 	} {

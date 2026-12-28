@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// Code is one registered answer: 7 digits (HTTP status, module, case), a fixed name and the default
+// Code is one registered error: 7 digits (HTTP status, module, case), a fixed name and the default
 // sentence. Its fields are private, so only register can make one.
 type Code struct{ number, name, detail string }
 
@@ -18,7 +18,7 @@ func (c Code) Detail() string { return c.detail }
 func (c Code) Status() int { return statusOf(c.number) }
 
 var (
-	numberShape = regexp.MustCompile(`^[245]\d{6}$`)
+	numberShape = regexp.MustCompile(`^[45]\d{6}$`)
 	nameShape   = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
 	registry    = map[string]Code{} // by number
 	names       = map[string]bool{}
@@ -44,10 +44,6 @@ func statusOf(number string) int {
 // Module 00: common. The codes of a business subject go in codes_<subject>.go of this folder.
 // A published code never changes its meaning and is never reused.
 var (
-	ProfileRetrieved = register("2000000", "PROFILE_RETRIEVED", "The profile was loaded.")
-	LoggedIn         = register("2000004", "LOGGED_IN", "You are signed in.")
-	LoggedOut        = register("2000005", "LOGGED_OUT", "You are signed out.")
-
 	BadRequest       = register("4000000", "BAD_REQUEST", "The request could not be read.")
 	Unauthorized     = register("4010000", "UNAUTHORIZED", "Sign in to continue.")
 	Forbidden        = register("4030000", "FORBIDDEN", "You do not have permission to do this.")

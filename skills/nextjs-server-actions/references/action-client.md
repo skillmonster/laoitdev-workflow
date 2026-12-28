@@ -174,8 +174,8 @@ export const yourFeatureService = {
   update(id: number, payload: UpdateYourFeatureInput, token: string) {
     return withAuth(token).put(YOUR_FEATURE_ENDPOINTS.DETAIL(id), { json: payload }).json()
   },
-  delete(id: number, token: string) {
-    return withAuth(token).delete(YOUR_FEATURE_ENDPOINTS.DETAIL(id)).json()
+  async delete(id: number, token: string) {
+    await withAuth(token).delete(YOUR_FEATURE_ENDPOINTS.DETAIL(id)) // 204: no body to parse
   },
 }
 ```
